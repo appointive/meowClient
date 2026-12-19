@@ -13,6 +13,7 @@
 #include <game/localization.h>
 
 #include <algorithm>
+#include <cmath>
 
 void CMenus::OnConsoleInit()
 {
@@ -28,7 +29,7 @@ void CMenus::OnConsoleInit()
 			return;
 		pMenus->SetShowStart(true);
 		pMenus->m_MenusStart.OpenArcade(); }, this, "Open Starfall on the home screen");
-	Console()->Register("meow_settings", "?i[studio]", CFGFLAG_CLIENT, [](IConsole::IResult *pResult, void *pUserData) {
+	Console()->Register("meow_settings", "?i[page]", CFGFLAG_CLIENT, [](IConsole::IResult *pResult, void *pUserData) {
 		auto *pMenus = static_cast<CMenus *>(pUserData);
 		if(pMenus->m_Popup != POPUP_NONE)
 			return;
@@ -42,9 +43,9 @@ void CMenus::OnConsoleInit()
 		else
 			return;
 		pMenus->m_MenusStart.CloseArcade();
-		pMenus->m_MeowStudio = pResult->NumArguments() && pResult->GetInteger(0) == 1;
+		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, 2) : 0);
 		pMenus->SetActive(true);
-		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0) or Effects Studio (1)");
+		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Effects Studio (1) or Assists (2)");
 }
 
 void CMenus::ConMeowProfile(IConsole::IResult *pResult, void *pUserData)
@@ -208,7 +209,7 @@ void CMenus::RenderMeowWelcome(CUIRect Screen)
 
 void CMenus::RenderSettingsMeow(CUIRect MainView)
 {
-	if(m_MeowStudio)
+	if(m_MeowPage == EMeowPage::STUDIO)
 	{
 		RenderMeowStudio(MainView);
 		return;
@@ -252,13 +253,82 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 
 	CUIRect Left, Right;
 	MainView.VSplitMid(&Left, &Right, 22);
+	if(m_MeowPage == EMeowPage::ASSISTS)
+	{
+		Label(Row(Left, 35, 14), "Assists", 23, Accent);
+		CUIRect Title = Row(Right, 35, 14), Back;
+		Title.VSplitRight(116, &Title, &Back);
+		Label(Title, "Targeting", 21, Accent);
+		static CButtonContainer s_Back, s_Disable;
+		if(Button(s_Back, Back, "Back to profiles"))
+			m_MeowPage = EMeowPage::PROFILES;
+		Toggle(Left, "Aimbot", g_Config.m_MeowAimbot);
+		Label(Row(Left, 20, 17), "Hold fire to aim at a visible tee.", 13, Soft);
+		Toggle(Left, "Hook aim", g_Config.m_MeowHookAim);
+		Label(Row(Left, 20, 17), "Hold hook to aim within hook range.", 13, Soft);
+		Toggle(Left, "Auto jump", g_Config.m_MeowAutoJump);
+		Label(Row(Left, 20, 17), "Hold jump to jump again on landing.", 13, Soft);
+		const bool Enabled = g_Config.m_MeowAimbot || g_Config.m_MeowHookAim || g_Config.m_MeowAutoJump;
+		if(Button(s_Disable, Row(Left, 38), "Turn off all assists", Enabled))
+			CControls::DisableMeowAssists();
+		Label(Row(Left, 23), "Assists switch off when you disconnect.", 13, Soft);
+		Label(Row(Left, 23), "Use only where automation is allowed.", 13, ColorRGBA(1, 0.79f, 0.46f));
+
+		// Show the selected angle and range with the same selector as the game.
+		CUIRect Field = Row(Right, 185, 13);
+		Field.Draw(ColorRGBA(0.03f, 0.05f, 0.14f, 0.96f), IGraphics::CORNER_ALL, 9);
+		const vec2 Origin = Field.Center();
+		const vec2 Aim = Ui()->MouseHovered(&Field) ? Ui()->MousePos() - Origin : vec2(1, -0.32f);
+		const float Angle = angle(Aim);
+		const float Half = g_Config.m_MeowAimAngle * pi / 180.0f;
+		const float Radius = 79 * std::sqrt(g_Config.m_MeowAimRange / 1200.0f);
+		const vec2 aPoints[] = {vec2(43, -8), vec2(46, 39), vec2(-36, -29), vec2(-23, 18), vec2(4, -71)};
+		Meow::CAimSelection Target(Aim, g_Config.m_MeowAimAngle, Radius);
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		for(int i = 0; i < 48; ++i)
+		{
+			const vec2 A = direction(Angle + Half * (i / 24.0f - 1));
+			const vec2 B = direction(Angle + Half * ((i + 1) / 24.0f - 1));
+			Graphics()->SetColor(Accent.WithAlpha(0.24f));
+			IGraphics::CFreeformItem Sector(Origin, Origin, Origin + A * Radius, Origin + B * Radius);
+			Graphics()->QuadsDrawFreeform(&Sector, 1);
+			Graphics()->SetColor(Accent);
+			IGraphics::CFreeformItem Rim(Origin + A * (Radius - 1), Origin + B * (Radius - 1), Origin + A * Radius, Origin + B * Radius);
+			Graphics()->QuadsDrawFreeform(&Rim, 1);
+		}
+		for(int i = 0; i < (int)std::size(aPoints); ++i)
+			Target.Consider(i, aPoints[i], [] { return true; });
+		for(int i = 0; i < (int)std::size(aPoints); ++i)
+		{
+			const vec2 P = Origin + aPoints[i];
+			if(i == Target.m_Id)
+			{
+				Graphics()->SetColor(Accent.WithAlpha(0.38f));
+				Graphics()->DrawCircle(P.x, P.y, 11, 24);
+			}
+			Graphics()->SetColor(i == Target.m_Id ? Accent : Soft.WithAlpha(0.56f));
+			Graphics()->DrawCircle(P.x, P.y, 5, 16);
+		}
+		Graphics()->SetColor(1, 1, 1, 1);
+		Graphics()->DrawCircle(Origin.x, Origin.y, 5, 16);
+		Graphics()->QuadsEnd();
+		Label(Row(Right, 22), "Move the cursor over the preview to test aim.", 12, Soft);
+		CUIRect AngleBar = Row(Right, 26, 13);
+		Ui()->DoScrollbarOption(&g_Config.m_MeowAimAngle, &g_Config.m_MeowAimAngle, &AngleBar, "Angle (degrees)", 1, 180);
+		CUIRect RangeBar = Row(Right, 26, 13);
+		Ui()->DoScrollbarOption(&g_Config.m_MeowAimRange, &g_Config.m_MeowAimRange, &RangeBar, "Range (units)", 64, 1200);
+		Toggle(Right, "Target marker", g_Config.m_MeowAimMarker);
+		Label(Row(Right, 21), "Closest to your aim wins. Walls block targeting.", 12, Soft);
+		return;
+	}
 	Label(Row(Left, 35, 14), Localize("Player profiles"), 22, Accent);
 	CUIRect Title = Row(Right, 35, 14), Studio;
 	Title.VSplitRight(116, &Title, &Studio);
 	Label(Title, Localize("Appearance"), 22, Accent);
 	static CButtonContainer s_Studio;
 	if(Button(s_Studio, Studio, "Effects Studio", true))
-		m_MeowStudio = true;
+		m_MeowPage = EMeowPage::STUDIO;
 
 	CUIRect Current = Row(Left, 88, 14);
 	Current.Draw(Accent.WithAlpha(0.16f), IGraphics::CORNER_ALL, 8);
@@ -376,4 +446,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	static CButtonContainer s_Wheel;
 	if(Button(s_Wheel, Row(Right, 32), aWheel))
 		g_Config.m_UiSettingsPage = SETTINGS_CONTROLS;
+	static CButtonContainer s_Assists;
+	if(Button(s_Assists, Row(Right, 32), "Assists"))
+		m_MeowPage = EMeowPage::ASSISTS;
 }

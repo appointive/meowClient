@@ -679,6 +679,12 @@ def meow_profiles(test_env):
 		client.command(setting)
 	client.command("meow_arcade")
 	client.command("meow_settings 1")
+	client.command("meow_settings 2")
+	client.command("meow_aim_angle 37")
+	client.command("meow_aim_range 720")
+	assists = ["meow_aimbot", "meow_hook_aim", "meow_auto_jump"]
+	for assist in assists:
+		client.command(assist + " 1")
 	client.exit()
 	client.wait_for_exit()
 	with open(settings, encoding="utf-8-sig") as file:
@@ -702,6 +708,9 @@ def meow_profiles(test_env):
 	assert "meow_accent 2" in second
 	for setting in effects:
 		assert setting in first and setting in second
+	for assist in assists:
+		assert assist not in first and assist not in second
+	assert "meow_aim_angle 37" in second and "meow_aim_range 720" in second
 	assert 'cl_languagefile "languages/french.txt"' in second
 	with open(original, encoding="utf-8") as file:
 		assert file.read() == legacy

@@ -2,6 +2,8 @@
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #ifndef GAME_CLIENT_COMPONENTS_CONTROLS_H
 #define GAME_CLIENT_COMPONENTS_CONTROLS_H
+#include "meow_assists.h"
+
 
 #include <base/vmath.h>
 
@@ -45,6 +47,10 @@ public:
 	int Sizeof() const override { return sizeof(*this); }
 
 	void OnReset() override;
+	void OnStateChange(int NewState, int OldState) override;
+	int MeowTarget() const;
+	vec2 MeowAimDirection() const { return m_MeowAimDirection; }
+	static void DisableMeowAssists();
 	void OnRender() override;
 	void OnMessage(int MsgType, void *pRawMsg) override;
 	bool OnCursorMove(float x, float y, IInput::ECursorType CursorType) override;
@@ -56,6 +62,11 @@ public:
 	void ResetInput(int Dummy);
 
 private:
+	void ApplyMeowAssists(CNetObj_PlayerInput &Input);
+	Meow::CAutoJump m_aAutoJump[NUM_DUMMIES];
+	int m_MeowTarget = -1;
+	int m_MeowDummy = -1;
+	vec2 m_MeowAimDirection = vec2(0, 0);
 	static void ConKeyInputState(IConsole::IResult *pResult, void *pUserData);
 	static void ConKeyInputCounter(IConsole::IResult *pResult, void *pUserData);
 	static void ConKeyInputSet(IConsole::IResult *pResult, void *pUserData);

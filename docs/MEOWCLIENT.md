@@ -14,7 +14,8 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 | F | Browse favorites |
 | M or click your nickname | Manage profiles and effects |
 | A or click Arcade | Play Starfall |
-| B or click the brush | Open Effects Studio |
+| B or click Trails | Choose trail colors and open Effects Studio |
+| C or click Assists | Configure aimbot, hook aim and auto jump |
 | S | Open settings |
 | D | Browse demos |
 | E | Open the map editor |
@@ -57,6 +58,18 @@ One more thing to try at home — pet the cat.
 Hold **M**, point at a section, then release to toggle its setting. Move back to the center or press **Esc** to cancel. The eight sections control the entities overlay, dynamic camera, tee trail, buddy, input display, name plates, jump effects and FPS counter. Turning a companion or jump effect back on restores its last wheel selection for this session.
 
 MeowClient keeps any existing binding on **M**. Search for **MeowClient wheel** under **Settings → Controls** to choose a different key. The console command is `+meow_wheel`.
+
+## Assists
+
+Only enable automation on servers that permit it. To try the features locally, select **Run server** at home, then **Join**. Use **C** at home, **Settings → MeowClient → Assists** in a game or `meow_settings 2` in the console.
+
+- **Aimbot** points your weapon at a visible tee while you hold fire. You control when to shoot. It aims at the current position, so moving targets and curved projectiles can still miss.
+- **Hook aim** uses the hook range and checks for blocked paths. It takes priority if you hold both fire and hook.
+- **Auto jump** repeats jumps on landing while you hold jump. Release and tap again to use an air jump.
+
+Move the cursor over the preview to try the angle and range controls. The target closest to your aim direction takes priority. The marker shows the selected tee while your cursor stays under your control.
+
+All three assists start off and switch off on disconnect. The angle, range and marker preferences are saved. Select **Turn off all assists** or enter `meow_assists_off` in the console to disable them together.
 
 ## Profiles and appearance
 

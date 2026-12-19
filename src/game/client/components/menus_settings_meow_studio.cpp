@@ -59,7 +59,7 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 	Text(Header, "Effects Studio", 23, Accent);
 	static CButtonContainer s_Back;
 	if(Button(s_Back, Back, "Back to profiles"))
-		m_MeowStudio = false;
+		m_MeowPage = EMeowPage::PROFILES;
 
 	CUIRect Left, Right;
 	MainView.VSplitMid(&Left, &Right, 22);

@@ -17,6 +17,7 @@
 #include <game/client/components/menus.h>
 #include <game/client/components/scoreboard.h>
 #include <game/client/gameclient.h>
+#include <game/client/prediction/entities/character.h>
 #include <game/collision.h>
 #include <game/localization.h>
 
@@ -40,10 +41,14 @@ void CControls::OnReset()
 	std::fill(std::begin(m_aAmmoCount), std::end(m_aAmmoCount), 0);
 
 	m_LastSendTime = 0;
+	m_MeowTarget = -1;
 }
 
 void CControls::ResetInput(int Dummy)
 {
+	m_aAutoJump[Dummy] = {};
+	if(m_MeowDummy == Dummy)
+		m_MeowTarget = -1;
 	m_aLastData[Dummy].m_Direction = 0;
 	// simulate releasing the fire button
 	if((m_aLastData[Dummy].m_Fire & 1) != 0)
@@ -58,7 +63,96 @@ void CControls::ResetInput(int Dummy)
 
 void CControls::OnPlayerDeath()
 {
+	m_MeowTarget = -1;
+	m_aAutoJump[g_Config.m_ClDummy] = {};
 	std::fill(std::begin(m_aAmmoCount), std::end(m_aAmmoCount), 0);
+}
+
+void CControls::DisableMeowAssists()
+{
+	g_Config.m_MeowAimbot = 0;
+	g_Config.m_MeowHookAim = 0;
+	g_Config.m_MeowAutoJump = 0;
+}
+
+void CControls::OnStateChange(int NewState, int OldState)
+{
+	if(OldState == IClient::STATE_ONLINE && NewState != IClient::STATE_ONLINE)
+		DisableMeowAssists();
+}
+
+int CControls::MeowTarget() const
+{
+	if(m_MeowDummy != g_Config.m_ClDummy || m_MeowTarget < 0 ||
+		!GameClient()->m_Snap.m_aCharacters[m_MeowTarget].m_Active)
+		return -1;
+	return m_MeowTarget;
+}
+
+void CControls::ApplyMeowAssists(CNetObj_PlayerInput &Input)
+{
+	m_MeowTarget = -1;
+	const int Dummy = g_Config.m_ClDummy;
+	const auto &Snap = GameClient()->m_Snap;
+	const int LocalId = Snap.m_LocalClientId;
+	if((!g_Config.m_MeowAimbot && !g_Config.m_MeowHookAim && !g_Config.m_MeowAutoJump) ||
+		Client()->State() != IClient::STATE_ONLINE || LocalId < 0 || !Snap.m_pLocalCharacter ||
+		Snap.m_SpecInfo.m_Active || GameClient()->IsWorldPaused() || !(Input.m_PlayerFlags & PLAYERFLAG_PLAYING) ||
+		GameClient()->m_GameConsole.IsActive() || GameClient()->m_MeowWheel.IsActive() ||
+		GameClient()->m_Scoreboard.IsActive() || GameClient()->m_Emoticon.IsActive())
+	{
+		m_aAutoJump[Dummy] = {};
+		return;
+	}
+
+	if(g_Config.m_MeowAutoJump)
+	{
+		CCharacter *pCharacter = GameClient()->m_PredictedWorld.GetCharacterById(LocalId);
+		const bool Grounded = pCharacter ? pCharacter->IsGrounded() :
+			Collision()->IsOnGround(GameClient()->m_LocalCharacterPos, CCharacterCore::PhysicalSize());
+		Input.m_Jump = m_aAutoJump[Dummy].Update(Input.m_Jump != 0, Grounded);
+	}
+	else
+		m_aAutoJump[Dummy] = {};
+
+	const bool Hook = g_Config.m_MeowHookAim && Input.m_Hook;
+	const bool Fire = g_Config.m_MeowAimbot && (Input.m_Fire & 1);
+	if(!Hook && !Fire)
+		return;
+	const auto &Local = GameClient()->m_aClients[LocalId];
+	const auto &Tuning = GameClient()->m_aTuning[Dummy];
+	if(Hook && (!Tuning.m_PlayerHooking || Local.m_HookHitDisabled))
+		return;
+	const vec2 Origin = Local.m_RenderPos;
+	const vec2 Center = GameClient()->m_Camera.m_Center;
+	const CScreenRect View = Graphics()->MapScreenToWorld(Center.x, Center.y, 100, 100, 100, 0, 0, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom);
+	const float Range = Hook ? std::min<float>(g_Config.m_MeowAimRange, Tuning.m_HookLength) : g_Config.m_MeowAimRange;
+	Meow::CAimSelection Selection(vec2(Input.m_TargetX, Input.m_TargetY), g_Config.m_MeowAimAngle, Range);
+	for(int i = 0; i < MAX_CLIENTS; ++i)
+	{
+		if(i == LocalId || !Snap.m_aCharacters[i].m_Active || !GameClient()->m_aClients[i].m_Active || GameClient()->IsOtherTeam(i))
+			continue;
+		const vec2 To = GameClient()->m_aClients[i].m_RenderPos;
+		if(!View.Inside(To))
+			continue;
+		Selection.Consider(i, To - Origin, [&] {
+			int Tele = 0;
+			return Hook ? Collision()->IntersectLineTeleHook(Origin, To, nullptr, nullptr, &Tele) == 0 :
+				Collision()->IntersectLine(Origin, To, nullptr, nullptr) == 0;
+		});
+	}
+	if(Selection.m_Id < 0)
+		return;
+
+	m_MeowTarget = Selection.m_Id;
+	m_MeowDummy = Dummy;
+	m_MeowAimDirection = Selection.m_Direction;
+	const vec2 Delta = GameClient()->m_aClients[m_MeowTarget].m_RenderPos - Origin;
+	Input.m_TargetX = round_to_int(Delta.x);
+	Input.m_TargetY = round_to_int(Delta.y);
+	// Report automated aiming using the same flags as other automated controls.
+	Input.m_PlayerFlags &= ~PLAYERFLAG_INPUT_MANUAL;
+	Input.m_PlayerFlags |= PLAYERFLAG_INPUT_ABSOLUTE;
 }
 
 struct CInputState
@@ -125,6 +219,8 @@ void CControls::ConKeyInputNextPrevWeapon(IConsole::IResult *pResult, void *pUse
 
 void CControls::OnConsoleInit()
 {
+	Console()->Register("meow_assists_off", "", CFGFLAG_CLIENT, [](IConsole::IResult *, void *) {
+		DisableMeowAssists(); }, this, "Turn off all MeowClient assists");
 	// game commands
 	{
 		static CInputState s_State = {this, {&m_aInputDirectionLeft[0], &m_aInputDirectionLeft[1]}, false};
@@ -270,17 +366,17 @@ int CControls::SnapInput(int *pData)
 		break;
 	}
 
-	bool Send = m_aLastData[g_Config.m_ClDummy].m_PlayerFlags != m_aInputData[g_Config.m_ClDummy].m_PlayerFlags;
-
-	m_aLastData[g_Config.m_ClDummy].m_PlayerFlags = m_aInputData[g_Config.m_ClDummy].m_PlayerFlags;
+	const int PreviousFlags = m_aLastData[g_Config.m_ClDummy].m_PlayerFlags;
+	bool Send = false;
 
 	// we freeze the input if chat or menu is activated
 	if(!(m_aInputData[g_Config.m_ClDummy].m_PlayerFlags & PLAYERFLAG_PLAYING))
 	{
 		if(!GameClient()->m_GameInfo.m_BugDDRaceInput)
+		{
+			m_aLastData[g_Config.m_ClDummy].m_PlayerFlags = m_aInputData[g_Config.m_ClDummy].m_PlayerFlags;
 			ResetInput(g_Config.m_ClDummy);
-
-		mem_copy(pData, &m_aInputData[g_Config.m_ClDummy], sizeof(m_aInputData[0]));
+		}
 
 		// set the target anyway though so that we can keep seeing our surroundings,
 		// even if chat or menu are activated
@@ -372,7 +468,6 @@ int CControls::SnapInput(int *pData)
 
 		// check if we need to send input
 		Send = Send || m_aInputData[g_Config.m_ClDummy].m_Direction != m_aLastData[g_Config.m_ClDummy].m_Direction;
-		Send = Send || m_aInputData[g_Config.m_ClDummy].m_Jump != m_aLastData[g_Config.m_ClDummy].m_Jump;
 		Send = Send || m_aInputData[g_Config.m_ClDummy].m_Fire != m_aLastData[g_Config.m_ClDummy].m_Fire;
 		Send = Send || m_aInputData[g_Config.m_ClDummy].m_Hook != m_aLastData[g_Config.m_ClDummy].m_Hook;
 		Send = Send || m_aInputData[g_Config.m_ClDummy].m_WantedWeapon != m_aLastData[g_Config.m_ClDummy].m_WantedWeapon;
@@ -382,15 +477,19 @@ int CControls::SnapInput(int *pData)
 		Send = Send || (GameClient()->m_Snap.m_pLocalCharacter && GameClient()->m_Snap.m_pLocalCharacter->m_Weapon == WEAPON_NINJA && (m_aInputData[g_Config.m_ClDummy].m_Direction || m_aInputData[g_Config.m_ClDummy].m_Jump || m_aInputData[g_Config.m_ClDummy].m_Hook));
 	}
 
-	// copy and return size
-	m_aLastData[g_Config.m_ClDummy] = m_aInputData[g_Config.m_ClDummy];
+	// Keep the physical cursor, held keys and dummy controls independent of assists.
+	CNetObj_PlayerInput Output = m_aInputData[g_Config.m_ClDummy];
+	ApplyMeowAssists(Output);
+	const auto &Last = m_aLastData[g_Config.m_ClDummy];
+	Send = Send || Output.m_Jump != Last.m_Jump || Output.m_PlayerFlags != PreviousFlags;
+	m_aLastData[g_Config.m_ClDummy] = Output;
 
 	if(!Send)
 		return 0;
 
 	m_LastSendTime = time_get();
-	mem_copy(pData, &m_aInputData[g_Config.m_ClDummy], sizeof(m_aInputData[0]));
-	return sizeof(m_aInputData[0]);
+	mem_copy(pData, &Output, sizeof(Output));
+	return sizeof(Output);
 }
 
 void CControls::OnRender()

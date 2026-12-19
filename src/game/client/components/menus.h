@@ -614,7 +614,13 @@ protected:
 	void LoadMeowProfile(int Slot);
 	void RenderSettingsMeow(CUIRect MainView);
 	void RenderMeowStudio(CUIRect MainView);
-	bool m_MeowStudio = false;
+	enum class EMeowPage
+	{
+		PROFILES,
+		STUDIO,
+		ASSISTS
+	};
+	EMeowPage m_MeowPage = EMeowPage::PROFILES;
 	void RenderMeowWelcome(CUIRect Screen);
 	static void ConMeowProfile(IConsole::IResult *pResult, void *pUserData);
 	static void SaveMeowProfiles(IConfigManager *pConfigManager, void *pUserData);

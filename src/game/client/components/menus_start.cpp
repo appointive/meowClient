@@ -117,23 +117,33 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		str_copy(aStatus, Localize("No servers found"));
 	else
 		str_format(aStatus, sizeof(aStatus), Localize("%d servers"), Count);
-	CUIRect StatusBar{Left, 23, Width, 28};
-	if(!g_Config.m_MeowTheme)
-		StatusBar.Draw(Ink, IGraphics::CORNER_ALL, 8);
-	Icon({Left, 23, 16, 28}, FontIcon::CIRCLE, 6, Status);
-	Label({Left + 21, 23, Width - 21, 28}, aStatus, 12, Muted);
+	const float StatusWidth = std::min(Width, Right - 603 - Left);
+	if(StatusWidth >= 64)
+	{
+		const CUIRect StatusBar{Left, 23, StatusWidth, 28};
+		if(!g_Config.m_MeowTheme)
+			StatusBar.Draw(Ink, IGraphics::CORNER_ALL, 8);
+		Icon({Left, 23, 16, 28}, FontIcon::CIRCLE, 6, Status);
+		Label({Left + 21, 23, StatusWidth - 21, 28}, aStatus, 12, Muted);
+	}
 
-	static CButtonContainer s_Arcade, s_Studio, s_Cat;
-	const CUIRect Arcade{Right - 406, 19, 104, 36};
-	const bool ArcadeHot = Ui()->HotItem() == &s_Arcade;
-	Panel(Arcade, Ink, ArcadeHot);
-	Icon({Arcade.x + 5, 19, 26, 36}, FontIcon::STAR, 13, ColorRGBA(1, 0.83f, 0.39f));
-	Label({Arcade.x + 33, 19, 48, 36}, "Arcade", 13, White);
-	Label({Arcade.x + 82, 19, 14, 36}, "A", 10, Muted, TEXTALIGN_MC);
-	if(Ui()->DoButtonLogic(&s_Arcade, 0, &Arcade, BUTTONFLAG_LEFT) || CheckHotKey(KEY_A))
+	static CButtonContainer s_Arcade, s_Studio, s_Assists, s_Cat;
+	auto Shortcut = [&](CButtonContainer &Id, float X, const char *pIcon, const char *pLabel, const char *pKey, ColorRGBA Color) {
+		const CUIRect Area{X, 19, 106, 36};
+		Panel(Area, Ink, Ui()->HotItem() == &Id);
+		Icon({X + 4, 19, 24, 36}, pIcon, 13, Color);
+		Label({X + 30, 19, 49, 36}, pLabel, 13, White);
+		const CUIRect Key{X + 80, 27, 19, 20};
+		Key.Draw(White.WithAlpha(0.13f), IGraphics::CORNER_ALL, 5);
+		Label(Key, pKey, 11, White, TEXTALIGN_MC);
+		return Ui()->DoButtonLogic(&Id, 0, &Area, BUTTONFLAG_LEFT);
+	};
+	if(Shortcut(s_Arcade, Right - 593, FontIcon::STAR, "Arcade", "A", ColorRGBA(1, 0.83f, 0.39f)) || CheckHotKey(KEY_A))
 		OpenArcade();
-	if(IconButton(s_Studio, {Right - 293, 19, 36, 36}, FontIcon::BRUSH, "Effects Studio (B)", Accent) || CheckHotKey(KEY_B))
+	if(Shortcut(s_Studio, Right - 478, FontIcon::BRUSH, "Trails", "B", Accent) || CheckHotKey(KEY_B))
 		Console()->ExecuteLine("meow_settings 1", IConsole::CLIENT_ID_UNSPECIFIED);
+	if(Shortcut(s_Assists, Right - 363, FontIcon::GEAR, "Assists", "C", Accent) || CheckHotKey(KEY_C))
+		Console()->ExecuteLine("meow_settings 2", IConsole::CLIENT_ID_UNSPECIFIED);
 
 	if(g_Config.m_MeowTheme)
 	{

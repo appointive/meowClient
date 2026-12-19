@@ -12,6 +12,7 @@ class CMeowWheel : public CComponent
 
 public:
 	int Sizeof() const override { return sizeof(*this); }
+	bool IsActive() const { return m_Active; }
 	void OnConsoleInit() override;
 	void OnReset() override;
 	void OnRelease() override { OnReset(); }

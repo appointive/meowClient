@@ -112,6 +112,8 @@ float CPlayers::GetPlayerTargetAngle(
 		!GameClient()->m_Snap.m_SpecInfo.m_Active && Client()->State() != IClient::STATE_DEMOPLAYBACK)
 	{
 		// calculate what would be sent to the server from our current input
+		if(ClientId == GameClient()->m_Snap.m_LocalClientId && GameClient()->m_Controls.MeowTarget() >= 0)
+			return angle(GameClient()->m_Controls.MeowAimDirection());
 		vec2 Direction = normalize(vec2((int)GameClient()->m_Controls.m_aMousePos[g_Config.m_ClDummy].x, (int)GameClient()->m_Controls.m_aMousePos[g_Config.m_ClDummy].y));
 
 		// fix direction if mouse is exactly in the center
@@ -1079,6 +1081,22 @@ void CPlayers::OnRender()
 	// render everyone else's hook, then our own
 	const int LocalClientId = GameClient()->m_Snap.m_LocalClientId;
 	RenderMeowEffects(LocalClientId);
+	const int Target = GameClient()->m_Controls.MeowTarget();
+	if(g_Config.m_MeowAimMarker && Target >= 0 && !GameClient()->m_Snap.m_SpecInfo.m_Active)
+	{
+		const vec2 Pos = GameClient()->m_aClients[Target].m_RenderPos;
+		Graphics()->TextureClear();
+		Graphics()->QuadsBegin();
+		for(int i = 0; i < 4; ++i)
+		{
+			const vec2 D = direction(pi * (0.25f + 0.5f * i));
+			const vec2 N(-D.y, D.x);
+			Graphics()->SetColor(Meow::Accent());
+			IGraphics::CFreeformItem Tick(Pos + D * 32 - N * 5, Pos + D * 32 + N * 5, Pos + D * 25, Pos + D * 25);
+			Graphics()->QuadsDrawFreeform(&Tick, 1);
+		}
+		Graphics()->QuadsEnd();
+	}
 	for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
 	{
 		if(ClientId == LocalClientId || !IsPlayerInfoAvailable(ClientId))
