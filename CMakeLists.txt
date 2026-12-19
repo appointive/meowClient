@@ -127,7 +127,7 @@ option(SERVER "Compile server" ON)
 option(TOOLS "Compile tools" ON)
 option(DOWNLOAD_GTEST "Download and compile GTest" ${AUTO_DEPENDENCIES_DEFAULT})
 option(STEAM "Build the Steam release version" OFF)
-option(DISCORD "Enable Discord rich presence support" OFF)
+option(DISCORD "Enable Discord rich presence support" ${WIN32})
 option(DISCORD_DYNAMIC "Enable discovering Discord rich presence libraries at runtime (Linux only)" OFF)
 option(PREFER_BUNDLED_LIBS "Prefer bundled libraries over system libraries" ${AUTO_DEPENDENCIES_DEFAULT})
 option(DEV "Don't generate stuff necessary for packaging, don't strip absolute paths from debug info, enable additional assertions" OFF)
@@ -2605,6 +2605,7 @@ if(CLIENT)
     demoedit.cpp
     demoedit.h
     discord.cpp
+    discord_activity.h
     enums.h
     favorites.cpp
     friends.cpp
@@ -2728,6 +2729,7 @@ if(CLIENT)
     components/menus_settings_graphics.cpp
     components/menus_settings_language.cpp
     components/menus_settings_meow.cpp
+    components/menus_settings_meow.h
     components/menus_settings_meow_studio.cpp
     components/menus_settings_player.cpp
     components/menus_settings_sound.cpp
@@ -2741,6 +2743,9 @@ if(CLIENT)
     components/meow_assists.h
     components/meow_esp.cpp
     components/meow_esp.h
+    components/meow_gap.h
+    components/meow_minimap.cpp
+    components/meow_minimap.h
     components/meow_wheel.cpp
     components/meow_wheel.h
     components/motd.cpp
@@ -3479,6 +3484,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     csv_test.cpp
     datafile_test.cpp
     dbg_test.cpp
+    discord_activity.cpp
     editor_test.cpp
     fs_test.cpp
     gameworld_test.cpp

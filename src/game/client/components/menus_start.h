@@ -15,6 +15,7 @@ public:
 	void RenderStartMenu(CUIRect MainView);
 	void OpenArcade();
 	void CloseArcade() { m_ArcadeOpen = false; }
+	bool IsArcadeOpen() const { return m_ArcadeOpen; }
 
 private:
 	void RenderArcade();

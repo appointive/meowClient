@@ -1,6 +1,7 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "menus.h"
+#include "menus_settings_meow.h"
 
 #include <base/dbg.h>
 #include <base/math.h>
@@ -28,7 +29,8 @@ void CMenus::RenderSettings(CUIRect MainView)
 	// render background
 	CUIRect Button, TabBar, RestartBar;
 	MainView.VSplitRight(120.0f, &MainView, &TabBar);
-	MainView.Draw(ms_ColorTabbarActive, IGraphics::CORNER_B, 10.0f);
+	const bool Themed = g_Config.m_MeowTheme;
+	MainView.Draw(Themed ? ColorRGBA(0.046f, 0.067f, 0.14f, 0.985f) : ms_ColorTabbarActive, Themed ? IGraphics::CORNER_BL : IGraphics::CORNER_B, 10.0f);
 	MainView.Margin(20.0f, &MainView);
 
 	const bool NeedRestart = m_NeedRestartGraphics || m_NeedRestartSound || m_NeedRestartUpdate;
@@ -37,9 +39,6 @@ void CMenus::RenderSettings(CUIRect MainView)
 		MainView.HSplitBottom(20.0f, &MainView, &RestartBar);
 		MainView.HSplitBottom(10.0f, &MainView, nullptr);
 	}
-
-	TabBar.HSplitTop(50.0f, &Button, &TabBar);
-	Button.Draw(ms_ColorTabbarActive, IGraphics::CORNER_BR, 10.0f);
 
 	const char *apTabs[SETTINGS_LENGTH] = {
 		Localize("Language"),
@@ -55,14 +54,41 @@ void CMenus::RenderSettings(CUIRect MainView)
 		Localize("Credits"),
 		"MeowClient"};
 	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
-	const ColorRGBA Active = Meow::Accent().WithAlpha(0.64f);
-
-	for(int i = 0; i < SETTINGS_LENGTH; i++)
+	if(Themed)
 	{
-		TabBar.HSplitTop(10.0f, nullptr, &TabBar);
-		TabBar.HSplitTop(26.0f, &Button, &TabBar);
-		if(DoButton_MenuTab(&s_aTabButtons[i], apTabs[i], g_Config.m_UiSettingsPage == i, &Button, IGraphics::CORNER_R, &m_aAnimatorsSettingsTab[i], nullptr, g_Config.m_MeowTheme ? &Active : nullptr))
-			g_Config.m_UiSettingsPage = i;
+		const Meow::CSettingsStyle Style(Ui(), Graphics(), TextRender());
+		TabBar.Draw(ColorRGBA(0x121a30), IGraphics::CORNER_BR, 10);
+		TabBar.VMargin(7, &TabBar);
+		TabBar.HSplitTop(20, nullptr, &TabBar);
+		Style.Text(Meow::Row(TabBar, 26, 10), Localize("Settings"), 16, Meow::WHITE, TEXTALIGN_MC);
+		for(int Row = 0; Row < SETTINGS_LENGTH; ++Row)
+		{
+			const int Index = Row == 0 ? SETTINGS_MEOW : Row - 1;
+			const bool Active = g_Config.m_UiSettingsPage == Index;
+			const bool Hot = Ui()->HotItem() == &s_aTabButtons[Index];
+			Button = Meow::Row(TabBar, 32, Row == 0 ? 13 : 4);
+			if(Active || Hot)
+				Button.Draw(Active ? Meow::Accent().WithAlpha(0.16f) : Meow::PANEL, IGraphics::CORNER_ALL, 6);
+			if(Active)
+				Graphics()->DrawRect(Button.x, Button.y + 7, 2, 18, Meow::Accent(), IGraphics::CORNER_ALL, 1);
+			CUIRect Title;
+			Button.VMargin(8, &Title);
+			Style.Text(Title, apTabs[Index], 13, Active || Hot ? Meow::WHITE : Meow::SOFT);
+			if(Ui()->DoButtonLogic(&s_aTabButtons[Index], Active, &Button, BUTTONFLAG_LEFT))
+				g_Config.m_UiSettingsPage = Index;
+		}
+	}
+	else
+	{
+		TabBar.HSplitTop(50.0f, &Button, &TabBar);
+		Button.Draw(ms_ColorTabbarActive, IGraphics::CORNER_BR, 10.0f);
+		for(int i = 0; i < SETTINGS_LENGTH; i++)
+		{
+			TabBar.HSplitTop(10.0f, nullptr, &TabBar);
+			TabBar.HSplitTop(26.0f, &Button, &TabBar);
+			if(DoButton_MenuTab(&s_aTabButtons[i], apTabs[i], g_Config.m_UiSettingsPage == i, &Button, IGraphics::CORNER_R, &m_aAnimatorsSettingsTab[i]))
+				g_Config.m_UiSettingsPage = i;
+		}
 	}
 
 	if(g_Config.m_UiSettingsPage == SETTINGS_LANGUAGE)

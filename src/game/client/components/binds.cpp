@@ -556,5 +556,8 @@ void CBinds::SetDDRaceBinds(bool FreeOnly)
 	if(g_Config.m_ClDDRaceBindsSet < 4)
 		Bind(KEY_M, "+meow_wheel", FreeOnly);
 
-	g_Config.m_ClDDRaceBindsSet = 4;
+	if(g_Config.m_ClDDRaceBindsSet < 5)
+		Bind(KEY_G, "+meow_gap", FreeOnly);
+
+	g_Config.m_ClDDRaceBindsSet = 5;
 }

@@ -1,4 +1,5 @@
 #include "menus.h"
+#include "menus_settings_meow.h"
 #include "meow.h"
 
 #include <engine/graphics.h>
@@ -15,57 +16,23 @@
 
 void CMenus::RenderMeowStudio(CUIRect MainView)
 {
+	using Meow::Row;
+	const Meow::CSettingsStyle Style(Ui(), Graphics(), TextRender());
 	const ColorRGBA Accent = Meow::Accent();
-	const ColorRGBA White(1, 1, 1);
-	const ColorRGBA Soft(0.74f, 0.79f, 0.92f);
-	const ColorRGBA Ink(0.035f, 0.04f, 0.12f);
-	const ColorRGBA Panel(0.16f, 0.19f, 0.33f, 0.68f);
-	auto Row = [](CUIRect &Column, float Height, float Gap = 8.0f) {
-		CUIRect Line;
-		Column.HSplitTop(Height, &Line, &Column);
-		Column.HSplitTop(Gap, nullptr, &Column);
-		return Line;
+	const ColorRGBA White = Meow::WHITE;
+	const ColorRGBA Soft = Meow::SOFT;
+	const ColorRGBA Ink = Meow::INK;
+	const ColorRGBA Panel = Meow::PANEL;
+	auto Choices = [&](CUIRect &Column, const char *pTitle, auto &aIds, const auto &apNames, int Value, bool Compact = true) {
+		Style.Text(Row(Column, Compact ? 20 : 24, Compact ? 5 : 8), pTitle, 15);
+		return Style.Options(Row(Column, Compact ? 34 : 37, Compact ? 9 : 19), aIds, apNames, Value);
 	};
-	auto Text = [&](CUIRect Area, const char *pText, float Size, ColorRGBA Color, int Align = TEXTALIGN_ML) {
-		SLabelProperties Props;
-		Props.SetColor(Color);
-		Ui()->DoLabel(&Area, pText, Size, Align, Props);
-	};
-	auto Button = [&](CButtonContainer &Id, CUIRect Area, const char *pText, bool Selected = false) {
-		const bool Hot = Ui()->HotItem() == &Id;
-		Area.Draw(Selected ? (Hot ? White : Accent) : (Hot ? Accent.WithAlpha(0.38f) : Panel), IGraphics::CORNER_ALL, 7);
-		CUIRect Label;
-		Area.VMargin(4, &Label);
-		const ColorRGBA Outline = TextRender()->GetTextOutlineColor();
-		TextRender()->TextOutlineColor(0, 0, 0, 0);
-		Text(Label, pText, 13, Selected ? Ink : White, TEXTALIGN_MC);
-		TextRender()->TextOutlineColor(Outline);
-		return Ui()->DoButtonLogic(&Id, Selected, &Area, BUTTONFLAG_LEFT);
-	};
-	auto Choices = [&](CUIRect &Column, const char *pTitle, CButtonContainer *pIds, const char *const *ppNames, int Count, int Value, bool Compact = true) {
-		Text(Row(Column, Compact ? 20 : 24, Compact ? 5 : 8), pTitle, 16, White);
-		const CUIRect Area = Row(Column, Compact ? 32 : 37, Compact ? 11 : 19);
-		const float W = (Area.w + 5) / Count;
-		for(int i = 0; i < Count; ++i)
-		{
-			if(Button(pIds[i], {Area.x + i * W, Area.y, W - 5, Area.h}, ppNames[i], i == Value))
-				Value = i;
-		}
-		return Value;
-	};
-
-	CUIRect Header = Row(MainView, 35, 14), Back;
-	Header.VSplitRight(138, &Header, &Back);
-	Text(Header, "Effects Studio", 23, Accent);
-	static CButtonContainer s_Back;
-	if(Button(s_Back, Back, "Back to profiles"))
-		m_MeowPage = EMeowPage::PROFILES;
 
 	CUIRect Left, Right;
-	MainView.VSplitMid(&Left, &Right, 22);
-	CUIRect Stage = Row(Left, 240, 16);
-	Stage.Draw(Accent.WithAlpha(0.56f), IGraphics::CORNER_ALL, 9);
-	Stage.Margin(2, &Stage);
+	MainView.VSplitMid(&Left, &Right, 24);
+	CUIRect Stage = Row(Left, MainView.h - 227, 16);
+	Stage.Draw(Panel, IGraphics::CORNER_ALL, 9);
+	Stage.Margin(3, &Stage);
 	const float Now = Client()->LocalTime();
 	static float s_JumpAt = -1;
 	static CButtonContainer s_Stage;
@@ -120,14 +87,14 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 	Info.ApplyColors(g_Config.m_ClPlayerUseCustomColor, g_Config.m_ClPlayerColorBody, g_Config.m_ClPlayerColorFeet);
 	Info.m_Size = 65;
 	RenderTools()->RenderTee(CAnimState::GetIdle(), &Info, Age < 0.45f ? EMOTE_HAPPY : g_Config.m_ClPlayerDefaultEyes, vec2(1, 0), At(0) + vec2(0, 5));
-	Text({Stage.x + 12, Stage.y + 10, Stage.w - 24, 21}, "L I V E    P R E V I E W", 10, White);
-	Text({Track.x, Floor + 10, Track.w, 36}, "Click to jump", 13, Ui()->HotItem() == &s_Stage ? Accent : Soft, TEXTALIGN_MC);
+	Style.Text({Stage.x + 12, Stage.y + 10, Stage.w - 24, 21}, "Live preview", 13, White);
+	Style.Text({Track.x, Floor + 10, Track.w, 36}, "Click to jump", 13, Ui()->HotItem() == &s_Stage ? Accent : Soft, TEXTALIGN_MC);
 	Ui()->ClipDisable();
 
 	static CButtonContainer s_aWeather[5], s_aTrails[4], s_aBuddy[4], s_aBurst[4];
 	const char *apWeather[] = {"Off", "Petals", "Snow", "Fireflies", "Meteors"};
 	const int Weather = g_Config.m_MeowTheme && g_Config.m_MeowMotion ? g_Config.m_MeowWeather + 1 : 0;
-	const int NewWeather = Choices(Left, "Home animation", s_aWeather, apWeather, 5, Weather, false);
+	const int NewWeather = Choices(Left, "Home animation", s_aWeather, apWeather, Weather, false);
 	if(NewWeather != Weather)
 	{
 		g_Config.m_MeowMotion = NewWeather != 0;
@@ -139,7 +106,7 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 	}
 
 	CUIRect Colors = Row(Left, 44);
-	Text(Colors, "Accent color", 16, White);
+	Style.Text(Colors, "Accent color", 16, White);
 	static CButtonContainer s_aColors[std::size(Meow::COLORS)];
 	for(int i = (int)std::size(Meow::COLORS) - 1; i >= 0; --i)
 	{
@@ -153,12 +120,12 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 		if(Ui()->DoButtonLogic(&s_aColors[i], 0, &Swatch, BUTTONFLAG_LEFT))
 			g_Config.m_MeowAccent = i;
 	}
-	Text(Row(Left, 25), "Only you can see your effects.", 12, Soft);
+	Style.Text(Row(Left, 25), "Only you can see your effects.", 12, Soft);
 
 	const char *apBuddy[] = {"Off", "Kitten", "Ghost", "Bunny"};
-	g_Config.m_MeowBuddy = Choices(Right, "Flying buddy", s_aBuddy, apBuddy, 4, g_Config.m_MeowBuddy);
+	g_Config.m_MeowBuddy = Choices(Right, "Flying buddy", s_aBuddy, apBuddy, g_Config.m_MeowBuddy);
 	const char *apBurst[] = {"Off", "Stars", "Hearts", "Confetti"};
-	const int Burst = Choices(Right, "Jump effects", s_aBurst, apBurst, 4, g_Config.m_MeowBurst);
+	const int Burst = Choices(Right, "Jump effects", s_aBurst, apBurst, g_Config.m_MeowBurst);
 	if(Burst != g_Config.m_MeowBurst)
 	{
 		g_Config.m_MeowBurst = Burst;
@@ -166,7 +133,7 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 	}
 	const char *apTrails[] = {"Off", "Ribbon", "Stars", "Bubbles"};
 	const int Shape = g_Config.m_MeowTrail ? std::max(1, g_Config.m_MeowTrailStyle) : 0;
-	const int Trail = Choices(Right, "Tee trail", s_aTrails, apTrails, 4, Shape);
+	const int Trail = Choices(Right, "Tee trail", s_aTrails, apTrails, Shape);
 	if(Trail != Shape)
 	{
 		g_Config.m_MeowTrail = Trail != 0;
@@ -181,9 +148,9 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 	constexpr int NumPalettes = std::size(Meow::TRAIL_PALETTES);
 	static CButtonContainer s_aPalettes[NumPalettes];
 	const CUIRect PaletteTitle = Row(Right, 22, 5);
-	Text(PaletteTitle, "Trail colors", 16, White);
+	Style.Text(PaletteTitle, "Trail colors", 16, White);
 	const int Selected = Meow::TrailPalette();
-	Text(PaletteTitle, Meow::TRAIL_PALETTES[Selected].m_pName, 13, Soft, TEXTALIGN_MR);
+	Style.Text(PaletteTitle, Meow::TRAIL_PALETTES[Selected].m_pName, 13, Soft, TEXTALIGN_MR);
 	const float Cell = (Right.w + 5) / Columns;
 	CUIRect Line;
 	for(int i = 0; i < NumPalettes; ++i)
@@ -232,14 +199,14 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 
 	CUIRect Duration = Row(Right, 24, 14);
 	if(g_Config.m_MeowTrail)
-		Ui()->DoScrollbarOption(&g_Config.m_MeowTrailDuration, &g_Config.m_MeowTrailDuration, &Duration, "Duration (ms)", 80, 600);
+		Style.Slider(Duration, "Duration", g_Config.m_MeowTrailDuration, 80, 600, " ms");
 	else
-		Text(Duration, "Choose a trail to change its duration.", 12, Soft);
+		Style.Text(Duration, "Choose a trail to change its duration.", 12, Soft);
 
 	CUIRect Shuffle, Reset;
 	Row(Right, 39, 8).VSplitMid(&Shuffle, &Reset, 8);
 	static CButtonContainer s_Shuffle, s_Reset;
-	if(Button(s_Shuffle, Shuffle, "Surprise me", true))
+	if(Style.Button(s_Shuffle, Shuffle, "Surprise me", true))
 	{
 		g_Config.m_MeowAccent = (g_Config.m_MeowAccent + 1 + rand() % 3) % 4;
 		g_Config.m_MeowBuddy = 1 + rand() % 3;
@@ -251,7 +218,7 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 		g_Config.m_MeowWeather = rand() % 4;
 		s_JumpAt = Now;
 	}
-	if(Button(s_Reset, Reset, "Reset effects"))
+	if(Style.Button(s_Reset, Reset, "Reset effects"))
 	{
 		g_Config.m_MeowAccent = 0;
 		g_Config.m_MeowBuddy = 0;
@@ -262,7 +229,8 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 		g_Config.m_MeowTrailDuration = 240;
 		g_Config.m_MeowWeather = 0;
 	}
-	Text(Row(Right, 25), "Your choices are saved automatically.", 12, Soft);
+	if(MainView.h >= 450)
+		Style.Text(Row(Right, 25), "Your choices are saved automatically.", 12, Soft);
 
 	// Presets only change cosmetics, preserving the user's motion preference.
 	struct CLook
@@ -276,17 +244,17 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 		{"Frost", 2, 3, 1, 3, 1},
 		{"Sunset", 3, 1, 3, 0, 2}};
 	static CButtonContainer s_aLookButtons[std::size(s_aLooks)];
-	CUIRect Presets = Row(Left, 34, 0);
-	Presets.w = Right.x + Right.w - Presets.x;
+	CUIRect Presets;
+	MainView.HSplitBottom(34, nullptr, &Presets);
 	CUIRect Caption;
 	Presets.VSplitLeft(103, &Caption, &Presets);
-	Text(Caption, "Quick looks", 15, White);
+	Style.Text(Caption, "Quick looks", 15, White);
 	const float W = (Presets.w + 7) / std::size(s_aLooks);
 	for(int i = 0; i < (int)std::size(s_aLooks); ++i)
 	{
 		const CLook &Look = s_aLooks[i];
 		const CUIRect Area{Presets.x + W * i, Presets.y, W - 7, Presets.h};
-		if(Button(s_aLookButtons[i], Area, Look.m_pName))
+		if(Style.Button(s_aLookButtons[i], Area, Look.m_pName))
 		{
 			g_Config.m_MeowAccent = Look.m_Accent;
 			g_Config.m_MeowBuddy = Look.m_Buddy;

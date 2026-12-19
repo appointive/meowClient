@@ -30,11 +30,6 @@ namespace Meow
 		return Offset / Factor;
 	}
 
-	inline vec2 RadarPosition(vec2 Delta, float Range, float Radius)
-	{
-		return Delta * (Radius / std::max({1.0f, Range, length(Delta)}));
-	}
-
 	void DrawEspPreview(IGraphics *pG, const CUIRect &Area, vec2 Aim);
 }
 

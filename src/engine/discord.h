@@ -11,6 +11,17 @@ class IDiscord : public IInterface
 {
 	MACRO_INTERFACE("discord")
 public:
+	enum class EStatus
+	{
+		UNAVAILABLE,
+		OFF,
+		CONNECTING,
+		ACTIVE,
+		RETRYING,
+		INVALID_ID
+	};
+	virtual EStatus Status() const { return EStatus::UNAVAILABLE; }
+	virtual void SetArcade(bool) {}
 	virtual void Update() = 0;
 
 	virtual void ClearGameInfo() = 0;

@@ -12,11 +12,12 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 | --- | --- |
 | Enter or P | Open the server browser |
 | F | Browse favorites |
-| M or click your nickname | Manage profiles and effects |
+| M or click your nickname | Manage profiles, appearance and Discord |
 | A or click Arcade | Play Starfall |
-| B or click Trails | Choose trail colors and open Effects Studio |
-| C or click Assists | Configure aimbot, hook aim and auto jump |
-| V or click ESP | Configure the player overlay, radar and reach guides |
+| B or click Trails | Choose trail colors and open Trails & FX |
+| C or click Assists | Manage assists and find your gap assist key |
+| V or click ESP | Configure the player overlay and reach guides |
+| G or click Minimap | Choose map position, size, zoom and layers |
 | S | Open settings |
 | D | Browse demos |
 | E | Open the map editor |
@@ -36,9 +37,9 @@ Press **A** at home and start a round with **Space** or **Enter**. Move your tee
 
 Starfall runs offline. You can also launch it from the console with `meow_arcade` when disconnected.
 
-## Effects Studio
+## Trails & FX
 
-Press **B** on the home screen, choose **Settings → MeowClient → Effects Studio**, or enter `meow_settings 1` in the console. Click the preview to jump. Pick a quick look with **Sakura**, **Nebula**, **Frost** or **Sunset**, or try **Surprise me** to shuffle colors and effects. Each option can be changed independently.
+Press **B** on the home screen, choose **Settings → MeowClient → Trails & FX**, or enter `meow_settings 1` in the console. Click the preview to jump. Pick a quick look with **Sakura**, **Nebula**, **Frost** or **Sunset**, or try **Surprise me** to shuffle colors and effects. Each option can be changed independently.
 
 | Control | Choices |
 | --- | --- |
@@ -62,15 +63,23 @@ MeowClient keeps any existing binding on **M**. Search for **MeowClient wheel** 
 
 ## ESP & Reach
 
-Press **V** at home or use **Settings → MeowClient → Assists → ESP & Reach**. In the console, enter `meow_settings 3`. Enable **ESP** or select **Full ESP** for all guides. **Reach only** shows just the hook and hammer. Use the **M** wheel to toggle the overlay without changing its layout.
+Press **V** at home or use **Settings → MeowClient → ESP & Reach**. In the console, enter `meow_settings 3`. Enable **ESP** or select **Full ESP** for all guides. **Reach only** shows just the hook and hammer. Use the **M** wheel to toggle the overlay without changing its layout.
 
 The overlay needs the HUD. It uses only live tee positions received from the server. It turns off when you disconnect and remembers your display preferences. Only use it where server rules permit it.
 
-- **Hook reach** shows the maximum length in tiles. When the path meets a surface or hook teleport, the gold label shows the distance to that point followed by the maximum. Green frames indicate tees within range along a clear direct path. Gold means the path is blocked, pink means outside range and gray means player hooking is unavailable for that tee.
+- **Hook** shows the maximum length in tiles. When the path meets a surface or hook teleport, the gold label shows the distance to that point followed by the maximum. Green frames indicate tees within range along a clear direct path. Gold means the path is blocked, pink means outside range and gray means player hooking is unavailable for that tee.
 - **Hammer** shows the strike area in front of you. It turns green when a compatible tee's center is inside. The guide works even while another weapon is selected.
-- **Weapon trajectory** uses the current tuning. Gun and grenade dots show the initial flight, up to five seconds. Laser and DDNet shotgun lines end at the first surface. These estimates omit player collisions, bounces and paths beyond teleports.
+- **Weapon path** uses the current tuning. Gun and grenade dots show the initial flight, up to five seconds. Laser and DDNet shotgun lines end at the first surface. These estimates omit player collisions, bounces and paths beyond teleports.
 - **Aim cone** displays the angle and range from Assists. It does not activate automatic aiming.
-- **Radar** centers on you. Dots beyond its radius stay on the rim, and frozen tees have a blue outline. **Nearest players** limits the number of tracked tees. **Distances** adds the name when standard name plates are off. One tile is 32 world units.
+- **Player limit** sets the number of nearby tees tracked by both ESP and the minimap. **Distances** adds the name when standard name plates are off. One tile is 32 world units.
+
+## Minimap
+
+Press **G** at home or use **Settings → MeowClient → Minimap**. The console shortcut is `meow_settings 4`. Choose **On** for the current session, **With ESP** to follow the ESP switch or **Off** to hide the map. **Full ESP** selects **With ESP** and **Reach only** selects **Off**.
+
+The white arrow shows your aim. Nearby tees use the hook colors above. A blue ring marks a frozen tee. Edge arrows point toward tees outside the minimap. The player count excludes you. The map uses the server's visible player data and the static game and front layers. Moving doors and other dynamic obstacles can differ from the display.
+
+Use **Map size** to resize the panel and **View width** to adjust the number of tiles across it. A smaller width zooms in. The scale bar and grid each cover five tiles. The settings preview uses a sample course. Your layout is saved when you exit.
 
 ## Assists
 
@@ -84,11 +93,25 @@ Move the cursor over the preview to try the angle and range controls. The target
 
 All three assists start off and switch off on disconnect. The angle, range and marker preferences are saved. Select **Turn off all assists** or enter `meow_assists_off` in the console to disable them together.
 
+### Gap assist
+
+Aim toward a vertical opening and **hold G in game**. The client looks up to six tiles sideways and eight rows above or below you for a passage one to four tiles wide. It steers left or right and brakes as you approach the center. Blue brackets mark the opening and turn green once you are centered. You handle jumps and hooks. Release **G** to take back control or change your target. If the HUD says **No gap nearby**, your movement stays manual.
+
+This is a centering aid for straight passages. High speed, other players, moving obstacles and special tiles can affect the result. It cannot navigate a whole course. If **G** already has a binding, MeowClient keeps it. Check **Assists → Gap assist** for your key or rebind **Gap assist (hold)** under **Settings → Controls → Movement**. The console command is `+meow_gap`.
+
+## Discord Rich Presence
+
+Open the Discord desktop app, press **M** at home and turn on **Rich Presence** under **Profiles → Discord**. The switch is off by default. When connected, the activity shows MeowClient, elapsed time and what you are doing in the menus, Starfall, the editor, a demo or a game. Discord's own activity visibility settings still apply.
+
+Turn on **Share public map and player count** to include those details for listed servers only. The client never adds a server address, invite link or player name to the activity. Switch off Rich Presence to clear it. If Discord is unavailable, the client retries automatically.
+
+The default Discord application is DDNet. For a custom application, use `meow_discord_app_id` followed by its numeric application ID in the console. Upload the artwork under `meow_logo` in that application. Restore the default with `meow_discord_app_id ""`. No token or client secret is needed.
+
 ## Profiles and appearance
 
-Open **Settings → MeowClient**. Select **Player** to edit your nickname, clan or country, or **Tee** to change your appearance. Return to MeowClient and click **Save** in one of the four slots. Use **Apply** to switch profiles. Slots store your main player's name, clan, country, eyes, 0.6 skin and custom colors. The dummy and 0.7 skin parts stay independent.
+Open **Settings → MeowClient → Profiles**. Select **Edit player** to edit your nickname, clan or country, or **Edit tee** to change your appearance. Return to MeowClient and click **Save** in one of the four slots. Use **Apply** to switch profiles. Slots store your main player's name, clan, country, eyes, 0.6 skin and custom colors. The dummy and 0.7 skin parts stay independent.
 
-The input display requires the in-game HUD. Turn off **MeowClient background** to use DDNet's map themes.
+The input display requires the in-game HUD. Turn off **Custom background** to use DDNet's map themes.
 
 Open the console with **F1** and type `meow_settings` to open the panel. Use `meow_load 1` through `meow_load 4` to apply a saved profile.
 
@@ -98,12 +121,12 @@ See the [DDNet build guide](BUILDING.md) for prerequisites. With Ninja, a C++ co
 
 ```sh
 git submodule update --init --depth 1 ddnet-libs
-cmake -S . -B build/prod -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLIENT_EXECUTABLE=MeowClient -DINFORM_UPDATE=OFF -DDOWNLOAD_GTEST=ON
+cmake -S . -B build/prod -G Ninja -DCMAKE_BUILD_TYPE=Release -DCLIENT_EXECUTABLE=MeowClient -DINFORM_UPDATE=OFF -DDOWNLOAD_GTEST=ON -DDISCORD=ON
 cmake --build build/prod --target game-client game-server testrunner
 python scripts/integration_test.py build/prod meow_profiles
 python scripts/integration_test.py build/prod client_can_connect
 ```
 
-For an OpenGL build without Vulkan tools, add `-DVULKAN=OFF` to the CMake configuration command. Run `testrunner` from the build directory for the unit tests.
+Keep the bundled Discord Game SDK library next to the executable when building with Discord enabled. For an OpenGL build without Vulkan tools, add `-DVULKAN=OFF` to the CMake configuration command. Run `testrunner` from the build directory for the unit tests.
 
 The illustration and logo were created for MeowClient with ImageGen. See `license.txt` for the original project's credits and licenses.

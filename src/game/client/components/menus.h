@@ -619,7 +619,8 @@ protected:
 		PROFILES,
 		STUDIO,
 		ASSISTS,
-		ESP
+		ESP,
+		MINIMAP
 	};
 	EMeowPage m_MeowPage = EMeowPage::PROFILES;
 	void RenderMeowWelcome(CUIRect Screen);
@@ -879,6 +880,7 @@ public:
 	void RefreshBrowserTab(bool Force);
 	void ForceRefreshLanPage();
 	void SetShowStart(bool ShowStart);
+	bool IsArcadeOpen() const { return m_ShowStart && m_MenusStart.IsArcadeOpen(); }
 	void ShowQuitPopup();
 	void JoinTutorial();
 	void Connect(const char *pAddress);

@@ -1,6 +1,8 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "controls.h"
+#include "meow_gap.h"
+#include "meow_minimap.h"
 
 #include <base/dbg.h>
 #include <base/mem.h>
@@ -46,6 +48,8 @@ void CControls::OnReset()
 
 void CControls::ResetInput(int Dummy)
 {
+	if(m_GapDummy == Dummy)
+		ReleaseGap();
 	m_aAutoJump[Dummy] = {};
 	if(m_MeowDummy == Dummy)
 		m_MeowTarget = -1;
@@ -63,6 +67,7 @@ void CControls::ResetInput(int Dummy)
 
 void CControls::OnPlayerDeath()
 {
+	ReleaseGap();
 	m_MeowTarget = -1;
 	m_aAutoJump[g_Config.m_ClDummy] = {};
 	std::fill(std::begin(m_aAmmoCount), std::end(m_aAmmoCount), 0);
@@ -70,7 +75,9 @@ void CControls::OnPlayerDeath()
 
 void CControls::DisableMeowAssists()
 {
+	ReleaseGap();
 	g_Config.m_MeowEsp = 0;
+	g_Config.m_MeowMinimap = 0;
 	g_Config.m_MeowAimbot = 0;
 	g_Config.m_MeowHookAim = 0;
 	g_Config.m_MeowAutoJump = 0;
@@ -90,21 +97,69 @@ int CControls::MeowTarget() const
 	return m_MeowTarget;
 }
 
+bool CControls::GapHeld() const
+{
+	return m_GapDummy == g_Config.m_ClDummy;
+}
+
+void CControls::ReleaseGap()
+{
+	m_GapDummy = -1;
+	m_GapWidth = 0;
+	m_GapAligned = false;
+}
+
+void CControls::ApplyGap(CNetObj_PlayerInput &Input, int LocalId)
+{
+	const auto *pCharacter = GameClient()->m_PredictedWorld.GetCharacterById(LocalId);
+	const auto *pSnap = GameClient()->m_Snap.m_pLocalCharacter;
+	const vec2 Pos = pCharacter ? pCharacter->Core()->m_Pos : vec2(pSnap->m_X, pSnap->m_Y);
+	const vec2 Velocity = pCharacter ? pCharacter->Core()->m_Vel : vec2(pSnap->m_VelX, pSnap->m_VelY) / 256.0f;
+	const auto &Tuning = pCharacter ? pCharacter->Core()->m_Tuning : GameClient()->m_aTuning[g_Config.m_ClDummy];
+	const int Width = Collision()->GetWidth();
+	const Meow::CGap Gap = Meow::FindGap(Pos, vec2(Input.m_TargetX, Input.m_TargetY), Width, Collision()->GetHeight(), m_GapWidth ? m_GapCenter.x : -1.0f, [&](int X, int Y) {
+		const int Index = Y * Width + X;
+		return Meow::MapTile(Collision()->GetTileIndex(Index), Collision()->GetFrontTileIndex(Index), true, true) != Meow::EMapTile::AIR;
+	});
+	m_GapCenter = Gap.m_Center;
+	m_GapWidth = Gap.m_Width;
+	m_GapAligned = false;
+	if(!m_GapWidth)
+		return;
+
+	const bool Grounded = Collision()->IsOnGround(Pos, CCharacterCore::PhysicalSize());
+	const Meow::CGapMotion Motion{
+		Grounded ? Tuning.m_GroundControlAccel : Tuning.m_AirControlAccel,
+		Grounded ? Tuning.m_GroundControlSpeed : Tuning.m_AirControlSpeed,
+		Grounded ? Tuning.m_GroundFriction : Tuning.m_AirFriction,
+		VelocityRamp(length(Velocity) * SERVER_TICK_SPEED, Tuning.m_VelrampStart, Tuning.m_VelrampRange, Tuning.m_VelrampCurvature)};
+	const float Offset = Gap.m_Center.x - Pos.x;
+	Input.m_Direction = Motion.Direction(Offset, Velocity.x);
+	m_GapAligned = std::abs(Offset) <= 1 && std::abs(Velocity.x) < 0.5f;
+	Input.m_PlayerFlags &= ~PLAYERFLAG_INPUT_MANUAL;
+}
+
 void CControls::ApplyMeowAssists(CNetObj_PlayerInput &Input)
 {
 	m_MeowTarget = -1;
 	const int Dummy = g_Config.m_ClDummy;
 	const auto &Snap = GameClient()->m_Snap;
 	const int LocalId = Snap.m_LocalClientId;
-	if((!g_Config.m_MeowAimbot && !g_Config.m_MeowHookAim && !g_Config.m_MeowAutoJump) ||
+	if((!GapHeld() && !g_Config.m_MeowAimbot && !g_Config.m_MeowHookAim && !g_Config.m_MeowAutoJump) ||
 		Client()->State() != IClient::STATE_ONLINE || LocalId < 0 || !Snap.m_pLocalCharacter ||
 		Snap.m_SpecInfo.m_Active || GameClient()->IsWorldPaused() || !(Input.m_PlayerFlags & PLAYERFLAG_PLAYING) ||
 		GameClient()->m_GameConsole.IsActive() || GameClient()->m_MeowWheel.IsActive() ||
 		GameClient()->m_Scoreboard.IsActive() || GameClient()->m_Emoticon.IsActive())
 	{
+		ReleaseGap();
 		m_aAutoJump[Dummy] = {};
 		return;
 	}
+
+	if(GapHeld())
+		ApplyGap(Input, LocalId);
+	else
+		ReleaseGap();
 
 	if(g_Config.m_MeowAutoJump)
 	{
@@ -220,8 +275,13 @@ void CControls::ConKeyInputNextPrevWeapon(IConsole::IResult *pResult, void *pUse
 
 void CControls::OnConsoleInit()
 {
-	Console()->Register("meow_assists_off", "", CFGFLAG_CLIENT, [](IConsole::IResult *, void *) {
-		DisableMeowAssists(); }, this, "Turn off all MeowClient assists");
+	Console()->Register("meow_assists_off", "", CFGFLAG_CLIENT, [](IConsole::IResult *, void *pUserData) {
+		static_cast<CControls *>(pUserData)->DisableMeowAssists(); }, this, "Turn off all MeowClient assists");
+	Console()->Register("+meow_gap", "", CFGFLAG_CLIENT, [](IConsole::IResult *pResult, void *pUserData) {
+		auto *pControls = static_cast<CControls *>(pUserData);
+		pControls->ReleaseGap();
+		if(pResult->GetInteger(0) && pControls->Client()->State() == IClient::STATE_ONLINE)
+			pControls->m_GapDummy = g_Config.m_ClDummy; }, this, "Hold to center horizontally on a nearby opening");
 	// game commands
 	{
 		static CInputState s_State = {this, {&m_aInputDirectionLeft[0], &m_aInputDirectionLeft[1]}, false};
@@ -468,7 +528,6 @@ int CControls::SnapInput(int *pData)
 		}
 
 		// check if we need to send input
-		Send = Send || m_aInputData[g_Config.m_ClDummy].m_Direction != m_aLastData[g_Config.m_ClDummy].m_Direction;
 		Send = Send || m_aInputData[g_Config.m_ClDummy].m_Fire != m_aLastData[g_Config.m_ClDummy].m_Fire;
 		Send = Send || m_aInputData[g_Config.m_ClDummy].m_Hook != m_aLastData[g_Config.m_ClDummy].m_Hook;
 		Send = Send || m_aInputData[g_Config.m_ClDummy].m_WantedWeapon != m_aLastData[g_Config.m_ClDummy].m_WantedWeapon;
@@ -482,7 +541,7 @@ int CControls::SnapInput(int *pData)
 	CNetObj_PlayerInput Output = m_aInputData[g_Config.m_ClDummy];
 	ApplyMeowAssists(Output);
 	const auto &Last = m_aLastData[g_Config.m_ClDummy];
-	Send = Send || Output.m_Jump != Last.m_Jump || Output.m_PlayerFlags != PreviousFlags;
+	Send = Send || Output.m_Direction != Last.m_Direction || Output.m_Jump != Last.m_Jump || Output.m_PlayerFlags != PreviousFlags;
 	m_aLastData[g_Config.m_ClDummy] = Output;
 
 	if(!Send)

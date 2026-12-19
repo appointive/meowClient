@@ -1,9 +1,12 @@
 #include "menus.h"
+#include "menus_settings_meow.h"
 #include "meow.h"
 #include "meow_esp.h"
+#include "meow_minimap.h"
 
 #include <base/str.h>
 
+#include <engine/discord.h>
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
 
@@ -44,9 +47,9 @@ void CMenus::OnConsoleInit()
 		else
 			return;
 		pMenus->m_MenusStart.CloseArcade();
-		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, 3) : 0);
+		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, (int)EMeowPage::MINIMAP) : 0);
 		pMenus->SetActive(true);
-		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Effects Studio (1), Assists (2) or ESP (3)");
+		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Trails & FX (1), Assists (2), ESP (3) or Minimap (4)");
 }
 
 void CMenus::ConMeowProfile(IConsole::IResult *pResult, void *pUserData)
@@ -210,62 +213,131 @@ void CMenus::RenderMeowWelcome(CUIRect Screen)
 
 void CMenus::RenderSettingsMeow(CUIRect MainView)
 {
+	using Meow::Row;
+	const Meow::CSettingsStyle Style(Ui(), Graphics(), TextRender());
+	const ColorRGBA Accent = Meow::Accent();
+	const ColorRGBA Soft = Meow::SOFT;
+	const ColorRGBA Panel = Meow::PANEL;
+
+	struct CTab
+	{
+		EMeowPage m_Page;
+		const char *m_pName;
+		const char *m_pIcon;
+	};
+	const CTab aTabs[] = {
+		{EMeowPage::PROFILES, "Profiles", FontIcon::USER},
+		{EMeowPage::STUDIO, "Trails & FX", FontIcon::BRUSH},
+		{EMeowPage::ASSISTS, "Assists", FontIcon::GEAR},
+		{EMeowPage::ESP, "ESP & Reach", FontIcon::EYE},
+		{EMeowPage::MINIMAP, "Minimap", FontIcon::MAP}};
+	static CButtonContainer s_aTabs[std::size(aTabs)];
+	const CUIRect Nav = Row(MainView, 35, 14);
+	Nav.Draw(ColorRGBA(0x161f36), IGraphics::CORNER_ALL, 7);
+	const float W = Nav.w / std::size(aTabs);
+	for(size_t i = 0; i < std::size(aTabs); ++i)
+	{
+		const auto &Tab = aTabs[i];
+		const CUIRect Area{Nav.x + i * W, Nav.y, W, Nav.h};
+		const bool Active = Tab.m_Page == m_MeowPage;
+		const bool Hot = Ui()->HotItem() == &s_aTabs[i];
+		if(Active || Hot)
+			Area.Draw(Active ? Accent.WithAlpha(0.13f) : Meow::WHITE.WithAlpha(0.06f), IGraphics::CORNER_ALL, 7);
+		if(Active)
+			Graphics()->DrawRect(Area.x + 12, Area.y + Area.h - 2, Area.w - 24, 2, Accent, IGraphics::CORNER_ALL, 1);
+		CUIRect Title = Area;
+		if(W >= 118)
+		{
+			const float Shift = (W - TextRender()->TextWidth(14, Tab.m_pName) - 23) * 0.5f;
+			Title.VSplitLeft(std::max(4.0f, Shift), nullptr, &Title);
+			CUIRect Icon;
+			Title.VSplitLeft(16, &Icon, &Title);
+			Title.VSplitLeft(7, nullptr, &Title);
+			TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
+			Style.Text(Icon, Tab.m_pIcon, 13, Active ? Accent : Soft, TEXTALIGN_MC);
+			TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+		}
+		Style.Text(Title, Tab.m_pName, 14, Active || Hot ? Meow::WHITE : Soft, W >= 118 ? TEXTALIGN_ML : TEXTALIGN_MC);
+		if(Ui()->DoButtonLogic(&s_aTabs[i], Active, &Area, BUTTONFLAG_LEFT))
+			m_MeowPage = Tab.m_Page;
+	}
 	if(m_MeowPage == EMeowPage::STUDIO)
 	{
 		RenderMeowStudio(MainView);
 		return;
 	}
-	const ColorRGBA Accent = Meow::Accent();
-	const ColorRGBA Soft(0.75f, 0.79f, 0.91f, 1);
-	const ColorRGBA Panel(0.16f, 0.19f, 0.33f, 0.55f);
-	auto Label = [&](const CUIRect &Area, const char *pText, float Size, ColorRGBA Color) {
-		SLabelProperties Props;
-		Props.SetColor(Color);
-		Ui()->DoLabel(&Area, pText, Size, TEXTALIGN_ML, Props);
-	};
-	auto Row = [](CUIRect &Column, float Height, float Gap = 8.0f) {
-		CUIRect Line;
-		Column.HSplitTop(Height, &Line, &Column);
-		Column.HSplitTop(Gap, nullptr, &Column);
-		return Line;
-	};
-	auto Button = [&](CButtonContainer &Id, CUIRect Area, const char *pText, bool Primary = false) {
-		const bool Hot = Ui()->HotItem() == &Id;
-		Area.Draw(Primary || Hot ? Accent.WithAlpha(Hot ? 0.85f : 0.55f) : ColorRGBA(1, 1, 1, 0.11f), IGraphics::CORNER_ALL, 5);
-		CUIRect Text;
-		Area.VMargin(5, &Text);
-		Ui()->DoLabel(&Text, pText, 12, TEXTALIGN_MC);
-		return Ui()->DoButtonLogic(&Id, 0, &Area, BUTTONFLAG_LEFT);
-	};
-	auto Toggle = [&](CUIRect &Column, const char *pLabel, int &Value) {
-		const CUIRect Area = Row(Column, 39);
-		Area.Draw(Ui()->HotItem() == &Value ? Accent.WithAlpha(0.22f) : Panel, IGraphics::CORNER_ALL, 7);
-		CUIRect Text, Track;
-		Area.VMargin(12, &Text);
-		Text.VSplitRight(36, &Text, &Track);
-		Track.HMargin(10, &Track);
-		Track.Draw(Value ? Accent : Soft.WithAlpha(0.24f), IGraphics::CORNER_ALL, 9.5f);
-		Graphics()->DrawRect(Track.x + (Value ? 19 : 2), Track.y + 2, 15, 15, ColorRGBA(1, 1, 1, 1), IGraphics::CORNER_ALL, 7.5f);
-		Text.VSplitRight(8, &Text, nullptr);
-		Ui()->DoLabel(&Text, pLabel, 14, TEXTALIGN_ML);
-		if(Ui()->DoButtonLogic(&Value, Value, &Area, BUTTONFLAG_LEFT))
-			Value ^= 1;
-	};
 
 	CUIRect Left, Right;
-	MainView.VSplitMid(&Left, &Right, 22);
+	MainView.VSplitMid(&Left, &Right, 24);
+	auto Pair = [&](const char *pA, int &A, const char *pB, int &B) {
+		CUIRect ColA, ColB;
+		Row(Right, 37, 6).VSplitMid(&ColA, &ColB, 6);
+		Style.Toggle(ColA, pA, A);
+		Style.Toggle(ColB, pB, B);
+	};
+	auto KeyPair = [&](const char *pA, ColorRGBA A, const char *pB, ColorRGBA B, bool Square = false) {
+		CUIRect ColA, ColB;
+		Row(Left, 21, 3).VSplitMid(&ColA, &ColB, 6);
+		Style.Key(ColA, pA, A, Square);
+		Style.Key(ColB, pB, B, Square);
+	};
+	if(m_MeowPage == EMeowPage::MINIMAP)
+	{
+		const CUIRect Caption = Row(Left, 24);
+		Style.Text(Caption, "Map preview", 17);
+		Style.Text(Caption, "Sample course", 12, Soft, TEXTALIGN_MR);
+		const CUIRect Preview = Row(Left, std::min(188.0f, MainView.h - 261), 9);
+		Preview.Draw(ColorRGBA(0x1b2846), IGraphics::CORNER_ALL, 9);
+		Meow::DrawMinimapPreview(Graphics(), Ui(), Preview);
+		Style.Text(Row(Left, 20, 14), "The white arrow follows your aim.", 12, Soft);
+		Style.Text(Row(Left, 21), "Terrain", 15);
+		KeyPair("Hookable", Meow::MAP_WALL, "No hook", Meow::MAP_NOHOOK, true);
+		KeyPair("Freeze", Meow::MAP_ICE, "Death", Meow::MAP_DEATH, true);
+		Left.HSplitTop(9, nullptr, &Left);
+		Style.Text(Row(Left, 21), "Players", 15);
+		KeyPair("In hook range", Meow::MAP_REACH, "Blocked", Meow::MAP_BLOCKED);
+		KeyPair("Out of range", Meow::MAP_FAR, "Unavailable", Meow::MAP_DISABLED);
+		Style.Text(Row(Left, 20), "A blue ring marks a frozen tee.", 12, Soft);
+
+		Style.Text(Row(Right, 24), "Show minimap", 17);
+		static CButtonContainer s_aMode[3], s_aPosition[2];
+		const char *apModes[] = {"Off", "With ESP", "On"};
+		const int Mode = g_Config.m_MeowMinimap ? 2 : g_Config.m_MeowEspRadar;
+		const int Choice = Style.Options(Row(Right, 36, 5), s_aMode, apModes, Mode);
+		if(Choice != Mode)
+		{
+			g_Config.m_MeowMinimap = Choice == 2;
+			if(Choice != 2)
+				g_Config.m_MeowEspRadar = Choice;
+		}
+		const char *apHints[] = {"Hidden even when ESP is on.", "Appears when you turn on ESP.", "Visible until disconnect, even with ESP off."};
+		Style.Text(Row(Right, 20, 14), apHints[Choice], 12, Soft);
+		Style.Text(Row(Right, 21), "Position", 15);
+		const char *apPositions[] = {"Left", "Right"};
+		g_Config.m_MeowMapRight = Style.Options(Row(Right, 35, 10), s_aPosition, apPositions, g_Config.m_MeowMapRight);
+		Style.Slider(Row(Right, 26), "Map size", g_Config.m_MeowMapSize, 120, 220);
+		Style.Slider(Row(Right, 26), "View width", g_Config.m_MeowMapTiles, 16, 64, " tiles");
+		Style.Slider(Row(Right, 26), "Player limit", g_Config.m_MeowEspLimit, 1, 64);
+		Style.Text(Row(Right, 21), "Layers", 15);
+		Pair("Walls", g_Config.m_MeowMapTerrain, "Hazards", g_Config.m_MeowMapHazards);
+		Pair("Grid", g_Config.m_MeowMapGrid, "Edge arrows", g_Config.m_MeowMapArrows);
+		Right.HSplitTop(6, nullptr, &Right);
+		static CButtonContainer s_ResetMap;
+		if(Style.Button(s_ResetMap, Row(Right, 32), "Reset map layout"))
+		{
+			g_Config.m_MeowMapSize = 164;
+			g_Config.m_MeowMapTiles = 40;
+			g_Config.m_MeowMapRight = 0;
+			g_Config.m_MeowMapTerrain = g_Config.m_MeowMapHazards = 1;
+			g_Config.m_MeowMapGrid = g_Config.m_MeowMapArrows = 1;
+		}
+		return;
+	}
 	if(m_MeowPage == EMeowPage::ESP)
 	{
-		Label(Row(Left, 35, 14), "ESP & Reach", 23, Accent);
-		CUIRect Title = Row(Right, 35, 14), Back;
-		Title.VSplitRight(116, &Title, &Back);
-		Label(Title, "Display", 21, Accent);
-		static CButtonContainer s_Back, s_Minimal, s_Full;
-		if(Button(s_Back, Back, "Back to assists"))
-			m_MeowPage = EMeowPage::ASSISTS;
-		Toggle(Left, "Enable ESP", g_Config.m_MeowEsp);
-		const CUIRect Preview = Row(Left, 209, 10);
-		Preview.Draw(ColorRGBA(0.03f, 0.05f, 0.14f, 0.96f), IGraphics::CORNER_ALL, 9);
+		Style.Toggle(Row(Left, 42, 10), "Enable ESP", g_Config.m_MeowEsp);
+		const CUIRect Preview = Row(Left, 206, 6);
+		Preview.Draw(ColorRGBA(0x121c32), IGraphics::CORNER_ALL, 9);
 		const vec2 Delta = Ui()->MousePos() - Preview.Center();
 		const vec2 Aim = Ui()->MouseHovered(&Preview) && length(Delta) > 1 ? normalize(Delta) : direction(-0.19f);
 		Ui()->ClipEnable(&Preview);
@@ -280,82 +352,84 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 			const float R = std::min(Preview.h * 0.39f, Preview.w * 0.25f);
 			const vec2 A = Preview.Center() + vec2(0.75f, -0.37f) * R;
 			const vec2 B = Preview.Center() + vec2(-1.32f, 0.54f) * R;
-			Label({A.x - 24, A.y - 35, 54, 15}, "9.9 tiles", 11, Soft);
-			Label({B.x - 26, B.y + 17, 58, 15}, "16.9 tiles", 11, Soft);
+			Style.Text({A.x - 24, A.y - 35, 54, 15}, "9.9 tiles", 11, Soft);
+			Style.Text({B.x - 26, B.y + 17, 58, 15}, "16.9 tiles", 11, Soft);
 		}
 		Ui()->ClipDisable();
-		Label(Row(Left, 18, 12), "Preview   /   Move your cursor to aim", 12, Soft);
-		auto Key = [&](const char *pText, ColorRGBA Color) {
-			CUIRect Line = Row(Left, 19, 3);
-			Graphics()->DrawRect(Line.x + 2, Line.y + 5, 9, 9, Color, IGraphics::CORNER_ALL, 4.5f);
-			Line.VSplitLeft(20, nullptr, &Line);
-			Label(Line, pText, 12, Soft);
-		};
-		Key("In hook range   /   Hammer contact", ColorRGBA(0.21f, 1, 0.76f));
-		Key("Blocked hook   /   Hammer area", ColorRGBA(1, 0.79f, 0.29f));
-		Key("Outside hook range", ColorRGBA(1, 0.35f, 0.59f));
-		Key("Weapon path   /   Frozen radar marker", ColorRGBA(0.32f, 0.82f, 1));
-		Key("Player hook unavailable", ColorRGBA(0.68f, 0.72f, 0.82f));
+		Style.Text(Row(Left, 20, 12), "Move the cursor over the preview to aim.", 12, Soft);
+		Style.Text(Row(Left, 21), "Hook status", 15);
+		KeyPair("In range", Meow::MAP_REACH, "Blocked", Meow::MAP_BLOCKED);
+		KeyPair("Out of range", Meow::MAP_FAR, "Unavailable", Meow::MAP_DISABLED);
+		Left.HSplitTop(6, nullptr, &Left);
+		Style.Key(Row(Left, 21, 4), "Weapon path", ColorRGBA(0x51d1ff));
+		Style.Text(Row(Left, 22), "The hammer ring turns green on contact.", 12, Soft);
 
-		auto Pair = [&](const char *pA, int &A, const char *pB, int &B) {
-			CUIRect ColA, ColB;
-			Row(Right, 39).VSplitMid(&ColA, &ColB, 6);
-			Toggle(ColA, pA, A);
-			Toggle(ColB, pB, B);
-		};
+		Style.Text(Row(Right, 23), "Players", 16);
 		Pair("Frames", g_Config.m_MeowEspBoxes, "Distances", g_Config.m_MeowEspTags);
 		Pair("Tracers", g_Config.m_MeowEspTracers, "Edge arrows", g_Config.m_MeowEspArrows);
-		Pair("Radar", g_Config.m_MeowEspRadar, "Aim cone", g_Config.m_MeowEspCone);
-		Pair("Hook reach", g_Config.m_MeowEspHook, "Hammer", g_Config.m_MeowEspHammer);
-		Toggle(Right, "Weapon trajectory", g_Config.m_MeowEspWeapon);
-		CUIRect Limit = Row(Right, 28, 12);
-		Ui()->DoScrollbarOption(&g_Config.m_MeowEspLimit, &g_Config.m_MeowEspLimit, &Limit, "Nearest players", 1, 64);
-		CUIRect Opacity = Row(Right, 28, 16);
-		Ui()->DoScrollbarOption(&g_Config.m_MeowEspOpacity, &g_Config.m_MeowEspOpacity, &Opacity, "Opacity (%)", 30, 100);
+		Right.HSplitTop(8, nullptr, &Right);
+		Style.Text(Row(Right, 23), "Reach guides", 16);
+		Pair("Hook", g_Config.m_MeowEspHook, "Hammer", g_Config.m_MeowEspHammer);
+		Pair("Weapon path", g_Config.m_MeowEspWeapon, "Aim cone", g_Config.m_MeowEspCone);
+		Right.HSplitTop(8, nullptr, &Right);
+		Style.Slider(Row(Right, 26), "Player limit", g_Config.m_MeowEspLimit, 1, 64);
+		Style.Slider(Row(Right, 26, 14), "Opacity", g_Config.m_MeowEspOpacity, 30, 100, "%");
+		static CButtonContainer s_Minimal, s_Full;
 		CUIRect Minimal, Full;
 		Row(Right, 36, 12).VSplitMid(&Minimal, &Full, 6);
-		const bool Simple = Button(s_Minimal, Minimal, "Reach only");
-		const bool All = Button(s_Full, Full, "Full ESP", true);
+		const bool Simple = Style.Button(s_Minimal, Minimal, "Reach only");
+		const bool All = Style.Button(s_Full, Full, "Full ESP", true);
 		if(Simple || All)
 		{
 			g_Config.m_MeowEsp = 1;
 			g_Config.m_MeowEspBoxes = g_Config.m_MeowEspTags = !Simple;
 			g_Config.m_MeowEspTracers = g_Config.m_MeowEspArrows = !Simple;
 			g_Config.m_MeowEspRadar = g_Config.m_MeowEspCone = !Simple;
+			g_Config.m_MeowMinimap = 0;
 			g_Config.m_MeowEspWeapon = !Simple;
 			g_Config.m_MeowEspHook = g_Config.m_MeowEspHammer = 1;
 		}
-		Label(Row(Right, 20, 3), "ESP switches off when you disconnect.", 12, Soft);
-		Label(Row(Right, 20), "Use only where server rules allow it.", 12, ColorRGBA(1, 0.79f, 0.46f));
+		Style.Text(Row(Right, 20, 2), "ESP switches off when you disconnect.", 12, Soft);
+		Style.Text(Row(Right, 20), "Use only where server rules allow it.", 12, ColorRGBA(0xffcb82));
 		return;
 	}
 	if(m_MeowPage == EMeowPage::ASSISTS)
 	{
-		Label(Row(Left, 35, 14), "Assists", 23, Accent);
-		CUIRect Title = Row(Right, 35, 14), Back;
-		Title.VSplitRight(116, &Title, &Back);
-		Label(Title, "Targeting", 21, Accent);
-		static CButtonContainer s_Back, s_Disable;
-		if(Button(s_Back, Back, "Back to profiles"))
-			m_MeowPage = EMeowPage::PROFILES;
-		Toggle(Left, "Aimbot", g_Config.m_MeowAimbot);
-		Label(Row(Left, 20, 17), "Hold fire to aim at a visible tee.", 13, Soft);
-		Toggle(Left, "Hook aim", g_Config.m_MeowHookAim);
-		Label(Row(Left, 20, 17), "Hold hook to aim within hook range.", 13, Soft);
-		Toggle(Left, "Auto jump", g_Config.m_MeowAutoJump);
-		Label(Row(Left, 20, 17), "Hold jump to jump again on landing.", 13, Soft);
-		const bool Enabled = g_Config.m_MeowAimbot || g_Config.m_MeowHookAim || g_Config.m_MeowAutoJump || g_Config.m_MeowEsp;
-		if(Button(s_Disable, Row(Left, 38), "Turn off all assists", Enabled))
-			CControls::DisableMeowAssists();
-		Label(Row(Left, 23), "Assists switch off when you disconnect.", 13, Soft);
-		Label(Row(Left, 23), "Use only where automation is allowed.", 13, ColorRGBA(1, 0.79f, 0.46f));
-		static CButtonContainer s_Esp;
-		if(Button(s_Esp, Row(Left, 36), "ESP & Reach   (V)", true))
-			m_MeowPage = EMeowPage::ESP;
+		Style.Text(Row(Left, 24), "Controls", 17);
+		Style.Toggle(Row(Left, 60), "Aimbot", g_Config.m_MeowAimbot, "Hold fire to aim at a visible tee.");
+		Style.Toggle(Row(Left, 60), "Hook aim", g_Config.m_MeowHookAim, "Hold hook to aim within hook range.");
+		Style.Toggle(Row(Left, 60), "Auto jump", g_Config.m_MeowAutoJump, "Hold jump to jump again on landing.");
+		char aKey[64];
+		GameClient()->m_Binds.GetKey("+meow_gap", aKey, sizeof(aKey));
+		if(aKey[0] && !aKey[1])
+			aKey[0] = str_uppercase(aKey[0]);
+		char aHint[128];
+		if(aKey[0])
+			str_format(aHint, sizeof(aHint), "Hold %s to center on a vertical opening.", aKey);
+		else
+			str_copy(aHint, "Choose a key in Controls under Movement.");
+		CUIRect Gap = Row(Left, 60, 16);
+		static CButtonContainer s_Gap;
+		Gap.Draw(Ui()->HotItem() == &s_Gap ? Panel : ColorRGBA(0x161f36), IGraphics::CORNER_ALL, 6);
+		CUIRect Caption, Hint;
+		Gap.Margin(10, &Hint);
+		Hint.HSplitMid(&Caption, &Hint, 2);
+		Style.Text(Caption, "Gap assist", 14);
+		Style.Text(Caption, "Keybind", 12, Accent, TEXTALIGN_MR);
+		Style.Text(Hint, aHint, 12, Soft);
+		if(Ui()->DoButtonLogic(&s_Gap, 0, &Gap, BUTTONFLAG_LEFT))
+			g_Config.m_UiSettingsPage = SETTINGS_CONTROLS;
+		static CButtonContainer s_Disable;
+		const bool Enabled = g_Config.m_MeowAimbot || g_Config.m_MeowHookAim || g_Config.m_MeowAutoJump || g_Config.m_MeowEsp || g_Config.m_MeowMinimap;
+		if(Style.Button(s_Disable, Row(Left, 38, 13), "Turn off all assists", Enabled))
+			GameClient()->m_Controls.DisableMeowAssists();
+		Style.Text(Row(Left, 21, 3), "Assists switch off when you disconnect.", 12, Soft);
+		Style.Text(Row(Left, 21), "Use only where automation is allowed.", 12, ColorRGBA(0xffcb82));
 
+		Style.Text(Row(Right, 24), "Targeting", 17);
 		// Show the selected angle and range with the same selector as the game.
-		CUIRect Field = Row(Right, 185, 13);
-		Field.Draw(ColorRGBA(0.03f, 0.05f, 0.14f, 0.96f), IGraphics::CORNER_ALL, 9);
+		CUIRect Field = Row(Right, 185, 6);
+		Field.Draw(ColorRGBA(0x121c32), IGraphics::CORNER_ALL, 9);
 		const vec2 Origin = Field.Center();
 		const vec2 Aim = Ui()->MouseHovered(&Field) ? Ui()->MousePos() - Origin : vec2(1, -0.32f);
 		const float Angle = angle(Aim);
@@ -392,23 +466,16 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		Graphics()->SetColor(1, 1, 1, 1);
 		Graphics()->DrawCircle(Origin.x, Origin.y, 5, 16);
 		Graphics()->QuadsEnd();
-		Label(Row(Right, 22), "Move the cursor over the preview to test aim.", 12, Soft);
-		CUIRect AngleBar = Row(Right, 26, 13);
-		Ui()->DoScrollbarOption(&g_Config.m_MeowAimAngle, &g_Config.m_MeowAimAngle, &AngleBar, "Angle (degrees)", 1, 180);
-		CUIRect RangeBar = Row(Right, 26, 13);
-		Ui()->DoScrollbarOption(&g_Config.m_MeowAimRange, &g_Config.m_MeowAimRange, &RangeBar, "Range (units)", 64, 1200);
-		Toggle(Right, "Target marker", g_Config.m_MeowAimMarker);
-		Label(Row(Right, 21), "Closest to your aim wins. Walls block targeting.", 12, Soft);
+		Style.Text(Row(Right, 22, 14), "Move the cursor over the preview to test aim.", 12, Soft);
+		Style.Slider(Row(Right, 26), "Aim angle", g_Config.m_MeowAimAngle, 1, 180, "°");
+		Style.Slider(Row(Right, 26, 13), "Aim range", g_Config.m_MeowAimRange, 64, 1200, " units");
+		Style.Toggle(Row(Right, 38), "Target marker", g_Config.m_MeowAimMarker);
+		Style.Text(Row(Right, 21), "Closest to your aim wins. Walls block targeting.", 12, Soft);
 		return;
 	}
-	Label(Row(Left, 35, 14), Localize("Player profiles"), 22, Accent);
-	CUIRect Title = Row(Right, 35, 14), Studio;
-	Title.VSplitRight(116, &Title, &Studio);
-	Label(Title, Localize("Appearance"), 22, Accent);
-	static CButtonContainer s_Studio;
-	if(Button(s_Studio, Studio, "Effects Studio", true))
-		m_MeowPage = EMeowPage::STUDIO;
 
+	Style.Text(Row(Left, 24), "Player profiles", 17);
+	Style.Text(Row(Right, 24), "Appearance", 17);
 	CUIRect Current = Row(Left, 88, 14);
 	Current.Draw(Accent.WithAlpha(0.16f), IGraphics::CORNER_ALL, 8);
 	Current.Margin(10, &Current);
@@ -424,12 +491,12 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	CUIRect PlayerButton, TeeButton;
 	Current.VSplitMid(&PlayerButton, &TeeButton, 6);
 	static CButtonContainer s_Player, s_Tee;
-	if(Button(s_Player, PlayerButton, Localize("Player")))
+	if(Style.Button(s_Player, PlayerButton, "Edit player"))
 	{
 		m_Dummy = false;
 		g_Config.m_UiSettingsPage = SETTINGS_PLAYER;
 	}
-	if(Button(s_Tee, TeeButton, Localize("Tee")))
+	if(Style.Button(s_Tee, TeeButton, "Edit tee"))
 	{
 		m_Dummy = false;
 		g_Config.m_UiSettingsPage = SETTINGS_TEE;
@@ -439,15 +506,15 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	for(int i = 0; i < NUM_MEOW_PROFILES; ++i)
 	{
 		const CMeowProfile &Profile = m_aMeowProfiles[i];
-		CUIRect Slot = Row(Left, 66);
-		Slot.Draw(Panel, IGraphics::CORNER_ALL, 7);
+		CUIRect Slot = Row(Left, 60);
+		Slot.Draw(ColorRGBA(0x161f36), IGraphics::CORNER_ALL, 7);
 		Slot.VMargin(10, &Slot);
 		CUIRect Number;
 		Slot.VSplitLeft(27, &Number, &Slot);
 		char aIndex[8];
 		str_format(aIndex, sizeof(aIndex), "%02d", i + 1);
-		Label(Number, aIndex, 13, Accent);
-		Slot.HMargin(18, &Slot);
+		Style.Text(Number, aIndex, 13, Accent);
+		Slot.HMargin(15, &Slot);
 		CUIRect Save;
 		if(Profile.m_Saved)
 		{
@@ -462,8 +529,8 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 			CUIRect Nick, Skin;
 			Slot.HSplitMid(&Nick, &Skin, 4);
 			Ui()->DoLabel(&Nick, Profile.m_aName[0] ? Profile.m_aName : Localize("Player"), 14, TEXTALIGN_ML);
-			Label(Skin, Profile.m_aSkin, 11, Soft);
-			if(Button(s_aLoad[i], Load, Localize("Apply"), true))
+			Style.Text(Skin, Profile.m_aSkin, 11, Soft);
+			if(Style.Button(s_aLoad[i], Load, Localize("Apply"), true))
 				LoadMeowProfile(i);
 			Delete.Margin(3, &Delete);
 			if(Ui()->DoButton_FontIcon(&s_aDelete[i], FontIcon::TRASH, 0, &Delete, BUTTONFLAG_LEFT))
@@ -476,9 +543,9 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		else
 		{
 			Slot.VSplitRight(90, &Slot, &Save);
-			Label(Slot, Localize("Empty slot"), 14, Soft);
+			Style.Text(Slot, "Empty profile", 14, Soft);
 		}
-		if(Button(s_aSave[i], Save, Localize("Save")))
+		if(Style.Button(s_aSave[i], Save, Localize("Save")))
 		{
 			m_PendingProfile = i;
 			if(Profile.m_Saved)
@@ -487,9 +554,9 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 				SaveMeowProfile();
 		}
 	}
-	Label(Row(Left, 22), Localize("Saves your name, clan, country, eyes and 0.6 skin."), 12, Soft);
+	Style.Text(Row(Left, 22), Localize("Saves your name, clan, country, eyes and 0.6 skin."), 12, Soft);
 
-	CUIRect Colors = Row(Right, 55, 12);
+	CUIRect Colors = Row(Right, 55, 8);
 	Colors.Draw(Panel, IGraphics::CORNER_ALL, 7);
 	Colors.VMargin(12, &Colors);
 	static CButtonContainer s_aColors[std::size(Meow::COLORS)];
@@ -506,26 +573,46 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		if(Ui()->DoButtonLogic(&s_aColors[i], 0, &Swatch, BUTTONFLAG_LEFT))
 			g_Config.m_MeowAccent = i;
 	}
-	Label(Colors, Localize("Accent color"), 14, Soft);
-	Toggle(Right, Localize("MeowClient background"), g_Config.m_MeowTheme);
+	Style.Text(Colors, Localize("Accent color"), 14, Soft);
+	Style.Toggle(Row(Right, 36, 6), "Custom background", g_Config.m_MeowTheme);
 	if(g_Config.m_MeowTheme)
-		Toggle(Right, "Menu animation", g_Config.m_MeowMotion);
-	Label(Row(Right, 44), Localize("Game"), 19, Accent);
-	Toggle(Right, Localize("Tee trail"), g_Config.m_MeowTrail);
-	if(g_Config.m_MeowTrail)
-	{
-		CUIRect Duration = Row(Right, 23);
-		Ui()->DoScrollbarOption(&g_Config.m_MeowTrailDuration, &g_Config.m_MeowTrailDuration, &Duration, Localize("Duration (ms)"), 80, 600);
-	}
-	Toggle(Right, Localize("Show my inputs"), g_Config.m_MeowInputs);
+		Style.Toggle(Row(Right, 36, 6), "Menu animation", g_Config.m_MeowMotion);
+	if(MainView.h >= 450)
+		Right.HSplitTop(8, nullptr, &Right);
+	Style.Text(Row(Right, 24), "In game", 17);
+	Style.Toggle(Row(Right, 36, 6), Localize("Show my inputs"), g_Config.m_MeowInputs);
 	char aKey[64];
 	GameClient()->m_Binds.GetKey("+meow_wheel", aKey, sizeof(aKey));
+	if(aKey[0] && !aKey[1])
+		aKey[0] = str_uppercase(aKey[0]);
 	char aWheel[128];
 	str_format(aWheel, sizeof(aWheel), "%s   ·   %s", Localize("MeowClient wheel"), aKey[0] ? aKey : Localize("not bound"));
 	static CButtonContainer s_Wheel;
-	if(Button(s_Wheel, Row(Right, 32), aWheel))
+	if(Style.Button(s_Wheel, Row(Right, 36, 14), aWheel))
 		g_Config.m_UiSettingsPage = SETTINGS_CONTROLS;
-	static CButtonContainer s_Assists;
-	if(Button(s_Assists, Row(Right, 32), "Assists"))
-		m_MeowPage = EMeowPage::ASSISTS;
+	const auto Status = GameClient()->Discord()->Status();
+	const CUIRect Discord = Row(Right, 24);
+	Style.Text(Discord, "Discord", 17);
+	if(Status == IDiscord::EStatus::UNAVAILABLE)
+	{
+		Style.Text(Row(Right, 20), "Discord is unavailable in this build.", 12, Soft);
+		return;
+	}
+	const char *pStatus = "Off";
+	if(g_Config.m_MeowDiscord)
+	{
+		if(Status == IDiscord::EStatus::INVALID_ID)
+			pStatus = "Invalid application ID";
+		else if(Status == IDiscord::EStatus::RETRYING)
+			pStatus = "Waiting for Discord";
+		else if(Status == IDiscord::EStatus::ACTIVE)
+			pStatus = "Connected";
+		else
+			pStatus = "Connecting…";
+	}
+	Style.Text(Discord, pStatus, 12, Status == IDiscord::EStatus::ACTIVE ? Meow::MAP_REACH : Soft, TEXTALIGN_MR);
+	Style.Toggle(Row(Right, 36, 6), "Rich Presence", g_Config.m_MeowDiscord);
+	if(g_Config.m_MeowDiscord)
+		Style.Toggle(Row(Right, 36, 5), "Share public map and player count", g_Config.m_MeowDiscordMap);
+	Style.Text(Row(Right, 18), "Server addresses stay private.", 12, Soft);
 }

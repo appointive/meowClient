@@ -681,6 +681,12 @@ def meow_profiles(test_env):
 	client.command("meow_settings 1")
 	client.command("meow_settings 2")
 	client.command("meow_settings 3")
+	client.command("meow_settings 4")
+	map_settings = ["meow_map_size 200", "meow_map_tiles 30", "meow_map_right 1", "meow_map_terrain 0", "meow_map_hazards 0", "meow_map_grid 0", "meow_map_arrows 0"]
+	for setting in map_settings:
+		client.command(setting)
+	client.command("meow_minimap 1")
+	client.command("meow_discord_map 1")
 	client.command("meow_esp_opacity 68")
 	client.command("meow_esp_tracers 0")
 	client.command("meow_esp 1")
@@ -696,12 +702,14 @@ def meow_profiles(test_env):
 	assert 'player_name "Mochi"' in first
 	assert "languages/french.txt" not in first
 	assert 'bind m "zoom"' in first
+	assert 'bind g "+meow_gap"' in first
 
 	client = test_env.client(args)
 	client.wait_for_startup()
 	client.command("meow_load 2")
 	client.command("meow_load 5")  # Invalid and empty slots must leave the player unchanged.
 	client.command("meow_load 1")
+	client.command('bind g "zoom+"')
 	client.command('cl_languagefile "languages/french.txt"')
 	client.exit()
 	client.wait_for_exit()
@@ -710,6 +718,7 @@ def meow_profiles(test_env):
 	assert r'player_name "A\"B"' in second and r'player_clan "X\\Y"' in second
 	assert "player_country 250" in second and "player_default_eyes 2" in second
 	assert "meow_accent 2" in second
+	assert 'bind g "zoom+"' in second
 	for setting in effects:
 		assert setting in first and setting in second
 	for assist in assists:
@@ -717,6 +726,11 @@ def meow_profiles(test_env):
 	assert "meow_aim_angle 37" in second and "meow_aim_range 720" in second
 	assert "meow_esp 1" not in first and "meow_esp 1" not in second
 	assert "meow_esp_tracers 0" in second and "meow_esp_opacity 68" in second
+	for setting in map_settings:
+		assert setting in first and setting in second
+	assert "meow_minimap 1" not in first and "meow_minimap 1" not in second
+	assert "meow_discord_map 1" in first and "meow_discord_map 1" in second
+	assert "meow_discord 1" not in first and "meow_discord 1" not in second
 	assert 'cl_languagefile "languages/french.txt"' in second
 	with open(original, encoding="utf-8") as file:
 		assert file.read() == legacy

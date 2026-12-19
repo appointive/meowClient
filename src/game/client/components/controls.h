@@ -50,7 +50,11 @@ public:
 	void OnStateChange(int NewState, int OldState) override;
 	int MeowTarget() const;
 	vec2 MeowAimDirection() const { return m_MeowAimDirection; }
-	static void DisableMeowAssists();
+	void DisableMeowAssists();
+	bool GapHeld() const;
+	vec2 GapCenter() const { return m_GapCenter; }
+	int GapWidth() const { return m_GapWidth; }
+	bool GapAligned() const { return m_GapAligned; }
 	void OnRender() override;
 	void OnMessage(int MsgType, void *pRawMsg) override;
 	bool OnCursorMove(float x, float y, IInput::ECursorType CursorType) override;
@@ -63,6 +67,12 @@ public:
 
 private:
 	void ApplyMeowAssists(CNetObj_PlayerInput &Input);
+	void ReleaseGap();
+	void ApplyGap(CNetObj_PlayerInput &Input, int LocalId);
+	int m_GapDummy = -1;
+	vec2 m_GapCenter = vec2(0, 0);
+	int m_GapWidth = 0;
+	bool m_GapAligned = false;
 	Meow::CAutoJump m_aAutoJump[NUM_DUMMIES];
 	int m_MeowTarget = -1;
 	int m_MeowDummy = -1;

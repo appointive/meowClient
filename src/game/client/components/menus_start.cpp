@@ -117,7 +117,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		str_copy(aStatus, Localize("No servers found"));
 	else
 		str_format(aStatus, sizeof(aStatus), Localize("%d servers"), Count);
-	const float StatusWidth = std::min(Width, Right - 718 - Left);
+	const float ShortcutWidth = std::min(555.0f, Right - 270 - MainView.x);
+	const CUIRect Shortcuts{Right - 258 - ShortcutWidth, 18, ShortcutWidth, 38};
+	const float StatusWidth = std::min(Width, Shortcuts.x - 12 - Left);
 	if(StatusWidth >= 64)
 	{
 		const CUIRect StatusBar{Left, 23, StatusWidth, 28};
@@ -127,25 +129,43 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Label({Left + 21, 23, StatusWidth - 21, 28}, aStatus, 12, Muted);
 	}
 
-	static CButtonContainer s_Arcade, s_Studio, s_Assists, s_Esp, s_Cat;
-	auto Shortcut = [&](CButtonContainer &Id, float X, const char *pIcon, const char *pLabel, const char *pKey, ColorRGBA Color) {
-		const CUIRect Area{X, 19, 106, 36};
-		Panel(Area, Ink, Ui()->HotItem() == &Id);
-		Icon({X + 4, 19, 24, 36}, pIcon, 13, Color);
-		Label({X + 30, 19, 49, 36}, pLabel, 13, White);
-		const CUIRect Key{X + 80, 27, 19, 20};
-		Key.Draw(White.WithAlpha(0.13f), IGraphics::CORNER_ALL, 5);
-		Label(Key, pKey, 11, White, TEXTALIGN_MC);
+	static CButtonContainer s_Arcade, s_Studio, s_Assists, s_Esp, s_Map, s_Cat;
+	Panel(Shortcuts, ColorRGBA(0.042f, 0.065f, 0.145f, 0.96f), false);
+	auto Shortcut = [&](CButtonContainer &Id, int Index, const char *pIcon, const char *pLabel, const char *pKey, ColorRGBA Color) {
+		const float W = (Shortcuts.w - 6) / 5;
+		const CUIRect Area{Shortcuts.x + 3 + W * Index, 21, W, 32};
+		const bool Hot = Ui()->HotItem() == &Id;
+		if(Hot)
+			Area.Draw(White.WithAlpha(0.11f), IGraphics::CORNER_ALL, 6);
+		if(Index > 0)
+			Graphics()->DrawRect(Area.x, 28, 0.7f, 18, Muted.WithAlpha(0.22f), IGraphics::CORNER_NONE, 0);
+		CUIRect Title, Key;
+		Area.VMargin(7, &Title);
+		Title.VSplitRight(18, &Title, &Key);
+		Title.VSplitRight(4, &Title, nullptr);
+		if(W >= 100)
+		{
+			CUIRect Symbol;
+			Title.VSplitLeft(16, &Symbol, &Title);
+			Title.VSplitLeft(5, nullptr, &Title);
+			Icon(Symbol, pIcon, 13, Color);
+		}
+		Label(Title, pLabel, 13, White);
+		Key.HMargin(6, &Key);
+		Key.Draw(Hot ? Color : White.WithAlpha(0.12f), IGraphics::CORNER_ALL, 4);
+		Label(Key, pKey, 11, Hot ? Ink : White, TEXTALIGN_MC);
 		return Ui()->DoButtonLogic(&Id, 0, &Area, BUTTONFLAG_LEFT);
 	};
-	if(Shortcut(s_Arcade, Right - 708, FontIcon::STAR, "Arcade", "A", ColorRGBA(1, 0.83f, 0.39f)) || CheckHotKey(KEY_A))
+	if(Shortcut(s_Arcade, 0, FontIcon::STAR, "Arcade", "A", ColorRGBA(0xffd564)) || CheckHotKey(KEY_A))
 		OpenArcade();
-	if(Shortcut(s_Studio, Right - 593, FontIcon::BRUSH, "Trails", "B", Accent) || CheckHotKey(KEY_B))
+	if(Shortcut(s_Studio, 1, FontIcon::BRUSH, "Trails", "B", Accent) || CheckHotKey(KEY_B))
 		Console()->ExecuteLine("meow_settings 1", IConsole::CLIENT_ID_UNSPECIFIED);
-	if(Shortcut(s_Assists, Right - 478, FontIcon::GEAR, "Assists", "C", Accent) || CheckHotKey(KEY_C))
+	if(Shortcut(s_Assists, 2, FontIcon::GEAR, "Assists", "C", ColorRGBA(0xb7a6ff)) || CheckHotKey(KEY_C))
 		Console()->ExecuteLine("meow_settings 2", IConsole::CLIENT_ID_UNSPECIFIED);
-	if(Shortcut(s_Esp, Right - 363, FontIcon::EYE, "ESP", "V", ColorRGBA(0.35f, 0.98f, 0.82f)) || CheckHotKey(KEY_V))
+	if(Shortcut(s_Esp, 3, FontIcon::EYE, "ESP", "V", ColorRGBA(0x5afad1)) || CheckHotKey(KEY_V))
 		Console()->ExecuteLine("meow_settings 3", IConsole::CLIENT_ID_UNSPECIFIED);
+	if(Shortcut(s_Map, 4, FontIcon::MAP, "Minimap", "G", ColorRGBA(0x72d9ff)) || CheckHotKey(KEY_G))
+		Console()->ExecuteLine("meow_settings 4", IConsole::CLIENT_ID_UNSPECIFIED);
 
 	if(g_Config.m_MeowTheme)
 	{
@@ -218,8 +238,8 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 			Glow.Draw(Accent.WithAlpha(Hot ? 0.4f : 0.16f), IGraphics::CORNER_ALL, 12);
 			Area.Draw(Hot ? White : Accent, IGraphics::CORNER_ALL, 9);
 		}
-		else
-			Panel(Area, Hot ? ColorRGBA(0.14f, 0.16f, 0.29f, 0.92f) : ColorRGBA(0.055f, 0.075f, 0.165f, 0.84f), Hot);
+		else if(Hot)
+			Area.Draw(White.WithAlpha(0.10f), IGraphics::CORNER_ALL, 7);
 		CUIRect Symbol, Text, Key;
 		Area.VSplitLeft(g_Config.m_ClShowStartMenuImages ? 48.0f : 16.0f, &Symbol, &Text);
 		if(g_Config.m_ClShowStartMenuImages)
@@ -238,6 +258,9 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	if(Action(s_Play, {Left, 202, Width, 53}, FontIcon::PLAY, Localize("Play", "Start menu"), Localize("Enter"), true) || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER) || CheckHotKey(KEY_P))
 		NewPage = g_Config.m_UiPage >= CMenus::PAGE_INTERNET && g_Config.m_UiPage <= CMenus::PAGE_FAVORITE_COMMUNITY_5 ? g_Config.m_UiPage : CMenus::PAGE_INTERNET;
 
+	Panel({Left - 3, 265, Width + 6, 243}, ColorRGBA(0.043f, 0.065f, 0.15f, 0.93f), false);
+	for(int i = 0; i < 4; ++i)
+		Graphics()->DrawRect(Left + 16, 313 + 49 * i, Width - 32, 1, Muted.WithAlpha(0.14f), IGraphics::CORNER_NONE, 0);
 	if(Action(s_Favorites, {Left, 268, Width, 41}, FontIcon::STAR, Localize("Favorites"), "F") || CheckHotKey(KEY_F))
 		NewPage = CMenus::PAGE_FAVORITES;
 	if(Action(s_Demos, {Left, 317, Width, 41}, FontIcon::CLAPPERBOARD, Localize("Demos"), "D") || CheckHotKey(KEY_D))

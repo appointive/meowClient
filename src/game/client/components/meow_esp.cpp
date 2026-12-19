@@ -2,6 +2,7 @@
 
 #include "hud.h"
 #include "meow.h"
+#include "meow_minimap.h"
 
 #include <base/str.h>
 
@@ -19,11 +20,11 @@ namespace
 {
 	const ColorRGBA INK(0.026f, 0.036f, 0.105f);
 	const ColorRGBA WHITE(0.97f, 0.98f, 1);
-	const ColorRGBA MINT(0.21f, 1.0f, 0.76f);
-	const ColorRGBA GOLD(1.0f, 0.79f, 0.29f);
-	const ColorRGBA ROSE(1.0f, 0.35f, 0.59f);
+	const ColorRGBA MINT = Meow::MAP_REACH;
+	const ColorRGBA GOLD = Meow::MAP_BLOCKED;
+	const ColorRGBA ROSE = Meow::MAP_FAR;
 	const ColorRGBA SKY(0.32f, 0.82f, 1.0f);
-	const ColorRGBA GRAY(0.68f, 0.72f, 0.82f);
+	const ColorRGBA GRAY = Meow::MAP_DISABLED;
 
 	// Draw all guides in one untextured quad batch. Coordinates are in UI units.
 	class COverlay
@@ -98,17 +99,6 @@ namespace
 			const vec2 N(-D.y, D.x);
 			Dot(At, 10.0f, INK.WithAlpha(0.84f));
 			Quad(At + D * 7, At - D * 5 + N * 5, At - D * 5 - N * 5, At - D * 2, Color);
-		}
-
-		void Radar(vec2 Center, float Radius, vec2 Aim)
-		{
-			Dot(Center, Radius, INK.WithAlpha(0.91f));
-			Ring(Center, Radius, 1.5f, SKY.WithAlpha(0.75f));
-			Ring(Center, Radius / 2, 0.85f, WHITE.WithAlpha(0.28f));
-			for(vec2 Axis : {vec2(0, 1), vec2(1, 0)})
-				Line(Center - Axis * Radius, Center + Axis * Radius, 0.8f, WHITE.WithAlpha(0.2f));
-			Line(Center, Center + Aim * (Radius * 0.85f), 1.5f, WHITE.WithAlpha(0.65f));
-			Dot(Center, 3.1f, WHITE);
 		}
 
 		void Cone(vec2 Center, vec2 Aim, float Radius)
@@ -246,13 +236,6 @@ void Meow::DrawEspPreview(IGraphics *pG, const CUIRect &Area, vec2 Aim)
 		Draw.Dot(P + vec2(3, -2), 1.2f, INK);
 		Draw.Dot(P + vec2(7, -2), 1.2f, INK);
 	}
-	if(g_Config.m_MeowEspRadar)
-	{
-		const vec2 Radar(Area.x + 39, Area.y + 39);
-		Draw.Radar(Radar, 29, Aim);
-		Draw.Dot(Radar + (A - Center) * 0.2f, 2.8f, MINT);
-		Draw.Dot(Radar + (B - Center) * 0.2f, 2.8f, ROSE);
-	}
 	if(g_Config.m_MeowEspArrows)
 		Draw.Arrow(vec2(Area.x + Area.w - 19, Center.y - 12), vec2(1, 0), ROSE);
 }
@@ -276,16 +259,16 @@ void CHud::RenderMeowEsp()
 	const vec2 Aim = GameClient()->m_Controls.MeowTarget() >= 0 ? GameClient()->m_Controls.MeowAimDirection() : Manual;
 	const float HookRange = std::clamp<float>(Tune.m_HookLength, 0, 8192);
 	const bool PlayerHook = Tune.m_PlayerHooking && !Local.m_HookHitDisabled && HookRange >= Meow::HOOK_START;
-	const bool Hammer = g_Config.m_MeowEspHammer && !Local.m_HammerHitDisabled;
-	const vec2 Radar(74, 164);
-	const float RadarRadius = 51;
-	const float RadarRange = std::max(640.0f, HookRange * 2.0f);
+	const bool Esp = g_Config.m_MeowEsp;
+	const bool Minimap = g_Config.m_MeowMinimap || (Esp && g_Config.m_MeowEspRadar);
+	const auto &Controls = GameClient()->m_Controls;
+	const bool Hammer = Esp && g_Config.m_MeowEspHammer && !Local.m_HammerHitDisabled;
 	const float Box = std::max(9.0f, 27.0f * Scale);
 	const float Alpha = g_Config.m_MeowEspOpacity / 100.0f;
 	std::array<CTee, MAX_CLIENTS> aTees;
 	int Count = 0;
 	bool Contact = false;
-	for(int i = 0; i < MAX_CLIENTS; ++i)
+	for(int i = 0; (Esp || Minimap) && i < MAX_CLIENTS; ++i)
 	{
 		const auto &Player = GameClient()->m_aClients[i];
 		if(i == LocalId || !Player.m_Active || !GameClient()->m_Snap.m_aCharacters[i].m_Active)
@@ -307,9 +290,9 @@ void CHud::RenderMeowEsp()
 	Ui()->MapScreen();
 	{
 		COverlay Draw(Graphics());
-		if(g_Config.m_MeowEspCone)
+		if(Esp && g_Config.m_MeowEspCone)
 			Draw.Cone(Pos, Manual, g_Config.m_MeowAimRange * Scale);
-		if(g_Config.m_MeowEspHook && HookRange >= Meow::HOOK_START)
+		if(Esp && g_Config.m_MeowEspHook && HookRange >= Meow::HOOK_START)
 		{
 			vec2 End;
 			int Tele = 0;
@@ -317,10 +300,26 @@ void CHud::RenderMeowEsp()
 			ClearDistance = distance(World, End);
 			Draw.Hook(Pos, HookRange * Scale, Pos + (End - World) * Scale, HookBlocked);
 		}
-		if(g_Config.m_MeowEspWeapon)
+		if(Esp && g_Config.m_MeowEspWeapon)
 			DrawWeapon(Draw, Collision(), World, Pos, Aim, Scale, Local.m_RenderCur.m_Weapon, Tune, GameClient()->m_GameInfo.m_PredictVanilla);
 		if(Hammer)
 			Draw.Hammer(Pos + Aim * (Meow::HAMMER_OFFSET * Scale), Meow::HAMMER_RADIUS * Scale, Contact);
+		if(Controls.GapHeld() && Controls.GapWidth())
+		{
+			const vec2 Gap = Pos + (Controls.GapCenter() - World) * Scale;
+			const float Half = Controls.GapWidth() * 16.0f * Scale;
+			const ColorRGBA Color = Controls.GapAligned() ? MINT : SKY;
+			for(float Side : {-1.0f, 1.0f})
+			{
+				const vec2 End = Gap + vec2(Side * Half, 0);
+				Draw.Line(End - vec2(0, 7), End + vec2(0, 7), 2, Color);
+				Draw.Line(End, End - vec2(Side * std::min(Half, 6.0f), 0), 2, Color);
+			}
+			if(std::abs(Gap.y - Pos.y) > 24)
+				Draw.Line(vec2(Gap.x, Pos.y), Gap, 1.3f, Color.WithAlpha(0.65f));
+			Draw.Dot(Gap, 3.5f, INK);
+			Draw.Dot(Gap, 2.2f, Color);
+		}
 
 		for(int i = 0; i < Limit; ++i)
 		{
@@ -335,6 +334,8 @@ void CHud::RenderMeowEsp()
 				const bool Blocked = Collision()->IntersectLineTeleHook(Start, World + Tee.m_Delta, nullptr, nullptr, &Tele) != 0;
 				Tee.m_Color = Blocked ? GOLD : MINT;
 			}
+			if(!Esp)
+				continue;
 			if(Tee.m_Onscreen)
 			{
 				if(g_Config.m_MeowEspTracers && Tee.m_Distance * Scale > Box * 2)
@@ -354,18 +355,6 @@ void CHud::RenderMeowEsp()
 				Draw.Arrow(Screen.Center() + Meow::EdgePosition(Offset, HalfView), normalize(Offset), Tee.m_Color);
 			}
 		}
-
-		if(g_Config.m_MeowEspRadar)
-		{
-			Draw.Radar(Radar, RadarRadius, Aim);
-			for(int i = Limit - 1; i >= 0; --i)
-			{
-				const auto &Tee = aTees[i];
-				const vec2 P = Radar + Meow::RadarPosition(Tee.m_Delta, RadarRange, RadarRadius - 4);
-				Draw.Dot(P, 3.9f, Tee.m_Frozen ? SKY : INK);
-				Draw.Dot(P, 2.8f, Tee.m_Color);
-			}
-		}
 	}
 
 	auto Tag = [&](vec2 At, const char *pText, ColorRGBA Color, float FontSize) {
@@ -377,7 +366,7 @@ void CHud::RenderMeowEsp()
 		TextRender()->Text(X + 6, Y + 3, FontSize, pText);
 	};
 	char aText[160];
-	if(g_Config.m_MeowEspTags)
+	if(Esp && g_Config.m_MeowEspTags)
 	{
 		for(int i = Limit - 1; i >= 0; --i)
 		{
@@ -389,7 +378,7 @@ void CHud::RenderMeowEsp()
 			Tag(Tee.m_Pos + vec2(0, Box + 5), aText, Tee.m_Color, 10.5f);
 		}
 	}
-	if(g_Config.m_MeowEspHook && HookRange >= Meow::HOOK_START)
+	if(Esp && g_Config.m_MeowEspHook && HookRange >= Meow::HOOK_START)
 	{
 		if(HookBlocked)
 			str_format(aText, sizeof(aText), "HOOK   %.1f / %.1f tiles", ClearDistance / 32.0f, HookRange / 32.0f);
@@ -399,11 +388,22 @@ void CHud::RenderMeowEsp()
 		const vec2 Anchor = Y + 25 < Screen.h ? vec2(Pos.x, Y + 4) : vec2(Screen.Center().x, 60);
 		Tag(Anchor, aText, HookBlocked ? GOLD : MINT, 10.5f);
 	}
-	if(g_Config.m_MeowEspRadar)
+	if(Controls.GapHeld())
 	{
-		str_format(aText, sizeof(aText), "RADAR   %.0f tiles", RadarRange / 32.0f);
-		Tag(Radar + vec2(0, RadarRadius + 6), aText, WHITE, 10);
+		const char *pHint = !Controls.GapWidth() ? "No gap nearby" : Controls.GapAligned() ? "Centered" : "Aligning";
+		const float Offset = Controls.GapWidth() && Controls.GapCenter().y >= World.y ? -Box - 27 : Box + 11;
+		Tag(Pos + vec2(0, Offset), pHint, !Controls.GapWidth() ? GRAY : Controls.GapAligned() ? MINT : SKY, 11);
 	}
 	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	// Composite last so world labels and guide lines cannot bleed through the map.
+	if(Minimap)
+	{
+		std::array<Meow::CMapMarker, MAX_CLIENTS> aMarkers;
+		for(int i = 0; i < Limit; ++i)
+			aMarkers[i] = {aTees[i].m_Delta, aTees[i].m_Color, aTees[i].m_Frozen};
+		const vec2 Size = Meow::MinimapSize();
+		const CUIRect Map{g_Config.m_MeowMapRight ? Screen.w - Size.x - 16 : 16, 104, Size.x, Size.y};
+		Meow::DrawMinimap(Graphics(), Ui(), Map, Collision(), World, Aim, std::span(aMarkers).first(Limit));
+	}
 	Graphics()->MapScreenToSize(m_Width, m_Height);
 }

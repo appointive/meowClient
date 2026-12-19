@@ -1,15 +1,21 @@
-#include <base/dbg.h>
-#include <base/mem.h>
-#include <base/net.h>
-#include <base/secure.h>
+#include "discord_activity.h"
+
 #include <base/str.h>
 #include <base/time.h>
 
 #include <engine/client.h>
 #include <engine/discord.h>
+#include <engine/shared/config.h>
 
 #if defined(CONF_DISCORD)
+#if defined(CONF_FAMILY_WINDOWS)
+// The SDK includes DXGI, whose COM IStorage conflicts with the engine interface.
+#define IStorage DiscordWindowsIStorage
+#endif
 #include <discord_game_sdk.h>
+#if defined(CONF_FAMILY_WINDOWS)
+#undef IStorage
+#endif
 
 typedef enum EDiscordResult(DISCORD_API *FDiscordCreate)(DiscordVersion, struct DiscordCreateParams *, struct IDiscordCore **);
 
@@ -33,179 +39,190 @@ static FDiscordCreate GetDiscordCreate()
 
 class CDiscord : public IDiscord
 {
-	DiscordActivity m_Activity;
-	bool m_UpdateActivity = false;
-	int64_t m_LastActivityUpdate = 0;
+	using EActivity = MeowPresence::EActivity;
+	FDiscordCreate m_pfnCreate;
+	IDiscordCore *m_pCore = nullptr;
+	IDiscordActivityManager *m_pManager = nullptr;
+	IClient *m_pClient = nullptr;
 
-	IDiscordCore *m_pCore;
-	IDiscordActivityEvents m_ActivityEvents;
-	IDiscordActivityManager *m_pActivityManager;
+	EStatus m_Status = EStatus::OFF;
+	EActivity m_Activity = EActivity::MENU;
+	int64_t m_AppId = 0;
+	int64_t m_Since = 0;
+	int64_t m_NextUpdate = 0;
+	int64_t m_NextConnection = 0;
+	bool m_Dirty = true;
+	bool m_Arcade = false;
+	bool m_Playing = false;
+	bool m_Public = false;
+	bool m_ShareMap = false;
+	char m_aMap[MAX_MAP_LENGTH] = {};
+	int m_Players = 0;
 
-public:
-	bool Init(FDiscordCreate pfnDiscordCreate)
+	bool Connect()
 	{
-		m_pCore = nullptr;
-		mem_zero(&m_ActivityEvents, sizeof(m_ActivityEvents));
-
-		m_ActivityEvents.on_activity_join = &CDiscord::OnActivityJoin;
-		m_pActivityManager = nullptr;
-
 		DiscordCreateParams Params;
 		DiscordCreateParamsSetDefault(&Params);
-
-		Params.client_id = 752165779117441075; // DDNet
-		Params.flags = EDiscordCreateFlags::DiscordCreateFlags_NoRequireDiscord;
-		Params.event_data = this;
-		Params.activity_events = &m_ActivityEvents;
-
-		int Error = pfnDiscordCreate(DISCORD_VERSION, &Params, &m_pCore);
-		if(Error != DiscordResult_Ok)
+		Params.client_id = m_AppId;
+		Params.flags = DiscordCreateFlags_NoRequireDiscord;
+		const EDiscordResult Result = m_pfnCreate(DISCORD_VERSION, &Params, &m_pCore);
+		if(Result != DiscordResult_Ok)
 		{
-			dbg_msg("discord", "error initializing discord instance, error=%d", Error);
-			return true;
+			m_pCore = nullptr;
+			return false;
 		}
-
-		m_pActivityManager = m_pCore->get_activity_manager(m_pCore);
-
-		// which application to launch when joining activity
-		m_pActivityManager->register_command(m_pActivityManager, CONNECTLINK_DOUBLE_SLASH);
-		m_pActivityManager->register_steam(m_pActivityManager, 412220); // steam id
-
-		ClearGameInfo();
-
-		return false;
+		m_pManager = m_pCore->get_activity_manager(m_pCore);
+		m_Status = EStatus::CONNECTING;
+		m_Dirty = true;
+		return true;
 	}
+
+	void Disconnect()
+	{
+		if(m_pCore)
+		{
+			m_pManager->clear_activity(m_pManager, nullptr, nullptr);
+			m_pCore->run_callbacks(m_pCore);
+			m_pCore->destroy(m_pCore);
+			m_pCore = nullptr;
+			m_pManager = nullptr;
+		}
+		m_NextConnection = 0;
+		m_NextUpdate = 0;
+		m_Status = EStatus::OFF;
+	}
+
+	static void DISCORD_CALLBACK OnPublished(void *pData, EDiscordResult Result)
+	{
+		auto *pSelf = static_cast<CDiscord *>(pData);
+		if(Result == DiscordResult_Ok)
+			pSelf->m_Status = EStatus::ACTIVE;
+		else
+		{
+			pSelf->m_Status = EStatus::RETRYING;
+			pSelf->m_Dirty = true;
+		}
+	}
+
+	void Publish()
+	{
+		DiscordActivity Activity{};
+		Activity.type = DiscordActivityType_Playing;
+		str_copy(Activity.details, "MeowClient");
+		MeowPresence::FormatState(Activity.state, m_Activity, m_Public, m_ShareMap, m_aMap, m_Players);
+		Activity.timestamps.start = m_Since;
+		str_copy(Activity.assets.large_image, m_AppId == MeowPresence::DDNET_ID ? "ddnet_logo" : "meow_logo");
+		str_copy(Activity.assets.large_text, "MeowClient");
+		m_pManager->update_activity(m_pManager, &Activity, this, OnPublished);
+	}
+
+public:
+	explicit CDiscord(FDiscordCreate pfnCreate) :
+		m_pfnCreate(pfnCreate) {}
+	~CDiscord() override { Disconnect(); }
+
+	EStatus Status() const override { return m_Status; }
+	void SetArcade(bool Active) override { m_Arcade = Active; }
 
 	void Update() override
 	{
-		// update every 5 seconds, rate limit is 5 updates per 20 seconds
-		if(m_UpdateActivity && time_get() > m_LastActivityUpdate + time_freq() * 5)
+		// The engine creates this interface before the user config is loaded.
+		// Only initialize Discord after an explicit opt-in.
+		if(!g_Config.m_MeowDiscord)
 		{
-			m_UpdateActivity = false;
-			m_LastActivityUpdate = time_get();
-
-			m_pActivityManager->update_activity(m_pActivityManager, &m_Activity, nullptr, nullptr);
+			if(m_Status != EStatus::OFF)
+				Disconnect();
+			return;
+		}
+		const int64_t Id = MeowPresence::ApplicationId(g_Config.m_MeowDiscordAppId);
+		if(Id != m_AppId)
+		{
+			Disconnect();
+			m_AppId = Id;
+		}
+		if(!Id)
+		{
+			m_Status = EStatus::INVALID_ID;
+			return;
 		}
 
-		m_pCore->run_callbacks(m_pCore);
+		const int64_t Now = time_get();
+		if(Now < m_NextConnection)
+			return;
+		if((!m_pCore && !Connect()) || m_pCore->run_callbacks(m_pCore) != DiscordResult_Ok)
+		{
+			Disconnect();
+			m_NextConnection = Now + time_freq() * 15;
+			m_Status = EStatus::RETRYING;
+			return;
+		}
+
+		if(!m_pClient)
+			m_pClient = Kernel()->RequestInterface<IClient>();
+		const EActivity Activity = g_Config.m_ClEditor                               ? EActivity::EDITOR :
+					   m_pClient->State() == IClient::STATE_DEMOPLAYBACK ? EActivity::DEMO :
+					   m_Playing                                         ? EActivity::PLAYING :
+					   m_Arcade                                          ? EActivity::ARCADE :
+											       EActivity::MENU;
+		if(m_Activity != Activity || m_Since == 0)
+		{
+			m_Activity = Activity;
+			m_Since = time_timestamp();
+			m_Dirty = true;
+		}
+		if(m_ShareMap != (g_Config.m_MeowDiscordMap != 0))
+		{
+			m_ShareMap = g_Config.m_MeowDiscordMap != 0;
+			m_Dirty = true;
+		}
+		if(m_Dirty && Now >= m_NextUpdate)
+		{
+			m_Dirty = false;
+			m_NextUpdate = Now + time_freq() * 5;
+			Publish();
+		}
 	}
 
 	void ClearGameInfo() override
 	{
-		mem_zero(&m_Activity, sizeof(DiscordActivity));
-
-		str_copy(m_Activity.assets.large_image, "ddnet_logo");
-		str_copy(m_Activity.assets.large_text, "DDNet logo");
-		m_Activity.timestamps.start = time_timestamp();
-		str_copy(m_Activity.details, "Offline");
-		m_Activity.instance = false;
-
-		m_UpdateActivity = true;
+		m_Playing = false;
+		m_Public = false;
+		m_aMap[0] = '\0';
+		m_Players = 0;
+		m_Dirty = true;
 	}
 
 	void SetGameInfo(const CServerInfo &ServerInfo, bool Registered) override
 	{
-		mem_zero(&m_Activity, sizeof(DiscordActivity));
-
-		str_copy(m_Activity.assets.large_image, "ddnet_logo");
-		str_copy(m_Activity.assets.large_text, "DDNet logo");
-		m_Activity.timestamps.start = time_timestamp();
-		str_copy(m_Activity.name, "Online");
-		m_Activity.instance = true;
-
-		str_copy(m_Activity.details, ServerInfo.m_aName);
-		str_copy(m_Activity.state, ServerInfo.m_aMap);
-		m_Activity.party.size.current_size = ServerInfo.m_NumClients;
-		m_Activity.party.size.max_size = ServerInfo.m_MaxClients;
-		// private makes it so the game isn't public to join, but there's 'Ask to Join' button instead
-		m_Activity.party.privacy = Registered ? DiscordActivityPartyPrivacy_Public : DiscordActivityPartyPrivacy_Private;
-
-		if(!Registered)
-		{
-			// private parties have random id to not leak the server ip
-			char aPartyId[sizeof(m_Activity.party.id)];
-			secure_random_password(aPartyId, sizeof(aPartyId), 64);
-			str_copy(m_Activity.party.id, aPartyId);
-		}
-		UpdateServerIp(ServerInfo);
-
-		m_UpdateActivity = true;
+		ClearGameInfo();
+		m_Playing = true;
+		m_Public = Registered;
+		UpdateServerInfo(ServerInfo);
+		UpdatePlayerCount(ServerInfo.m_NumPlayers);
+		m_Since = time_timestamp();
 	}
 
 	void UpdateServerInfo(const CServerInfo &ServerInfo) override
 	{
-		if(!m_Activity.instance)
+		if(!m_Playing || !m_Public || str_comp(m_aMap, ServerInfo.m_aMap) == 0)
 			return;
-
-		UpdateServerIp(ServerInfo);
-
-		str_copy(m_Activity.details, ServerInfo.m_aName);
-		str_copy(m_Activity.state, ServerInfo.m_aMap);
-		m_Activity.party.size.max_size = ServerInfo.m_MaxClients;
-		m_UpdateActivity = true;
+		str_copy(m_aMap, ServerInfo.m_aMap);
+		m_Dirty |= m_ShareMap;
 	}
 
 	void UpdatePlayerCount(int Count) override
 	{
-		if(!m_Activity.instance)
+		if(!m_Playing || !m_Public || Count == m_Players)
 			return;
-
-		if(m_Activity.party.size.current_size == Count)
-			return;
-
-		m_Activity.party.size.current_size = Count;
-		m_UpdateActivity = true;
-	}
-
-	void UpdateServerIp(const CServerInfo &ServerInfo)
-	{
-		if(!m_Activity.instance)
-			return;
-
-		// secret is only shared when player is joining the game, or when they are invited for private games
-		if(str_length(ServerInfo.m_aAddress) < (int)sizeof(m_Activity.secrets.join))
-		{
-			str_copy(m_Activity.secrets.join, ServerInfo.m_aAddress);
-		}
-		else
-		{
-			char aAddr[NETADDR_MAXSTRSIZE];
-			net_addr_str(&ServerInfo.m_aAddresses[0], aAddr, sizeof(aAddr), true);
-			str_copy(m_Activity.secrets.join, aAddr);
-		}
-
-		if(m_Activity.party.privacy == DiscordActivityPartyPrivacy_Public)
-		{
-			// id is sha256, because it didn't work with the ':' character
-			char aPartyId[SHA256_MAXSTRSIZE];
-			SHA256_DIGEST PartyIdSha256 = sha256(m_Activity.secrets.join, str_length(m_Activity.secrets.join));
-			sha256_str(PartyIdSha256, aPartyId, sizeof(aPartyId));
-			str_copy(m_Activity.party.id, aPartyId);
-		}
-	}
-
-	static void DISCORD_CALLBACK OnActivityJoin(void *pEventData, const char *pSecret)
-	{
-		CDiscord *pSelf = static_cast<CDiscord *>(pEventData);
-		IClient *pClient = pSelf->Kernel()->RequestInterface<IClient>();
-		pClient->Connect(pSecret);
+		m_Players = Count;
+		m_Dirty |= m_ShareMap;
 	}
 };
 
 static IDiscord *CreateDiscordImpl()
 {
-	FDiscordCreate pfnDiscordCreate = GetDiscordCreate();
-	if(!pfnDiscordCreate)
-	{
-		return nullptr;
-	}
-	CDiscord *pDiscord = new CDiscord();
-	if(pDiscord->Init(pfnDiscordCreate))
-	{
-		delete pDiscord;
-		return nullptr;
-	}
-	return pDiscord;
+	FDiscordCreate pfnCreate = GetDiscordCreate();
+	return pfnCreate ? new CDiscord(pfnCreate) : nullptr;
 }
 #else
 static IDiscord *CreateDiscordImpl()
