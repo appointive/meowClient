@@ -123,7 +123,7 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 	Style.Text(Row(Left, 25), "Only you can see your effects.", 12, Soft);
 
 	const char *apBuddy[] = {"Off", "Kitten", "Ghost", "Bunny"};
-	g_Config.m_MeowBuddy = Choices(Right, "Flying buddy", s_aBuddy, apBuddy, g_Config.m_MeowBuddy);
+	g_Config.m_MeowBuddy = Choices(Right, "Flying pet", s_aBuddy, apBuddy, g_Config.m_MeowBuddy);
 	const char *apBurst[] = {"Off", "Stars", "Hearts", "Confetti"};
 	const int Burst = Choices(Right, "Jump effects", s_aBurst, apBurst, g_Config.m_MeowBurst);
 	if(Burst != g_Config.m_MeowBurst)
@@ -133,7 +133,7 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 	}
 	const char *apTrails[] = {"Off", "Ribbon", "Stars", "Bubbles"};
 	const int Shape = g_Config.m_MeowTrail ? std::max(1, g_Config.m_MeowTrailStyle) : 0;
-	const int Trail = Choices(Right, "Tee trail", s_aTrails, apTrails, Shape);
+	const int Trail = Choices(Right, "Trail shape", s_aTrails, apTrails, Shape);
 	if(Trail != Shape)
 	{
 		g_Config.m_MeowTrail = Trail != 0;
@@ -150,7 +150,7 @@ void CMenus::RenderMeowStudio(CUIRect MainView)
 	const CUIRect PaletteTitle = Row(Right, 22, 5);
 	Style.Text(PaletteTitle, "Trail colors", 16, White);
 	const int Selected = Meow::TrailPalette();
-	Style.Text(PaletteTitle, Meow::TRAIL_PALETTES[Selected].m_pName, 13, Soft, TEXTALIGN_MR);
+	Style.Text(PaletteTitle, g_Config.m_MeowTrail ? Meow::TRAIL_PALETTES[Selected].m_pName : "Pick a color to start", 13, Soft, TEXTALIGN_MR);
 	const float Cell = (Right.w + 5) / Columns;
 	CUIRect Line;
 	for(int i = 0; i < NumPalettes; ++i)

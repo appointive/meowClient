@@ -131,7 +131,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 
 	static CButtonContainer s_Arcade, s_Studio, s_Assists, s_Esp, s_Map, s_Cat;
 	Panel(Shortcuts, ColorRGBA(0.042f, 0.065f, 0.145f, 0.96f), false);
-	auto Shortcut = [&](CButtonContainer &Id, int Index, const char *pIcon, const char *pLabel, const char *pKey, ColorRGBA Color) {
+	auto Shortcut = [&](CButtonContainer &Id, int Index, const char *pIcon, const char *pLabel, const char *pKey, ColorRGBA Color, const char *pHelp) {
 		const float W = (Shortcuts.w - 6) / 5;
 		const CUIRect Area{Shortcuts.x + 3 + W * Index, 21, W, 32};
 		const bool Hot = Ui()->HotItem() == &Id;
@@ -154,17 +154,18 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Key.HMargin(6, &Key);
 		Key.Draw(Hot ? Color : White.WithAlpha(0.12f), IGraphics::CORNER_ALL, 4);
 		Label(Key, pKey, 11, Hot ? Ink : White, TEXTALIGN_MC);
+		Ui()->DoToolTip(&Id, &Area, pHelp);
 		return Ui()->DoButtonLogic(&Id, 0, &Area, BUTTONFLAG_LEFT);
 	};
-	if(Shortcut(s_Arcade, 0, FontIcon::STAR, "Arcade", "A", ColorRGBA(0xffd564)) || CheckHotKey(KEY_A))
+	if(Shortcut(s_Arcade, 0, FontIcon::STAR, "Arcade", "A", ColorRGBA(0xffd564), "Play Starfall, a 40-second offline game.") || CheckHotKey(KEY_A))
 		OpenArcade();
-	if(Shortcut(s_Studio, 1, FontIcon::BRUSH, "Trails", "B", Accent) || CheckHotKey(KEY_B))
+	if(Shortcut(s_Studio, 1, FontIcon::BRUSH, "Trails", "B", Accent, "Choose trail colors, pets and jump effects.") || CheckHotKey(KEY_B))
 		Console()->ExecuteLine("meow_settings 1", IConsole::CLIENT_ID_UNSPECIFIED);
-	if(Shortcut(s_Assists, 2, FontIcon::GEAR, "Assists", "C", ColorRGBA(0xb7a6ff)) || CheckHotKey(KEY_C))
+	if(Shortcut(s_Assists, 2, FontIcon::GEAR, "Assists", "C", ColorRGBA(0xb7a6ff), "Find movement and aim controls, including gap assist.") || CheckHotKey(KEY_C))
 		Console()->ExecuteLine("meow_settings 2", IConsole::CLIENT_ID_UNSPECIFIED);
-	if(Shortcut(s_Esp, 3, FontIcon::EYE, "ESP", "V", ColorRGBA(0x5afad1)) || CheckHotKey(KEY_V))
+	if(Shortcut(s_Esp, 3, FontIcon::EYE, "ESP", "V", ColorRGBA(0x5afad1), "Show player distances, hook reach and weapon paths.") || CheckHotKey(KEY_V))
 		Console()->ExecuteLine("meow_settings 3", IConsole::CLIENT_ID_UNSPECIFIED);
-	if(Shortcut(s_Map, 4, FontIcon::MAP, "Minimap", "G", ColorRGBA(0x72d9ff)) || CheckHotKey(KEY_G))
+	if(Shortcut(s_Map, 4, FontIcon::MAP, "Minimap", "G", ColorRGBA(0x72d9ff), "Show the minimap and adjust its size, zoom and layers.") || CheckHotKey(KEY_G))
 		Console()->ExecuteLine("meow_settings 4", IConsole::CLIENT_ID_UNSPECIFIED);
 
 	if(g_Config.m_MeowTheme)
@@ -200,8 +201,10 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	const vec2 Look = Ui()->MousePos() - Pos;
 	RenderTools()->RenderTee(CAnimState::GetIdle(), &Info, ProfileHot ? EMOTE_HAPPY : g_Config.m_ClPlayerDefaultEyes, length(Look) > 1 ? normalize(Look) : vec2(1, 0), Pos);
 	Label({Profile.x + 42, Profile.y, Profile.w - 68, Profile.h}, Client()->PlayerName(), 13, White);
-	Icon({Profile.x + Profile.w - 25, Profile.y, 18, Profile.h}, FontIcon::CHEVRON_RIGHT, 9, Muted);
-	Ui()->DoToolTip(&s_Profile, &Profile, Localize("Player profiles"));
+	const CUIRect ProfileKey{Profile.x + Profile.w - 26, 27, 18, 20};
+	ProfileKey.Draw(White.WithAlpha(0.12f), IGraphics::CORNER_ALL, 4);
+	Label(ProfileKey, "M", 11, White, TEXTALIGN_MC);
+	Ui()->DoToolTip(&s_Profile, &Profile, "Manage profiles, skins and appearance.");
 	if(Ui()->DoButtonLogic(&s_Profile, 0, &Profile, BUTTONFLAG_LEFT) || CheckHotKey(KEY_M))
 	{
 		Console()->ExecuteLine("meow_settings", IConsole::CLIENT_ID_UNSPECIFIED);
@@ -250,7 +253,16 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Key.HMargin((Key.h - 20) * 0.5f, &Key);
 		Key.Draw(Primary ? Dark.WithAlpha(0.14f) : White.WithAlpha(0.09f), IGraphics::CORNER_ALL, 4);
 		Label(Key, pKey, Primary ? 10 : 11, Primary ? Dark : Muted, TEXTALIGN_MC);
-		Label(Text, pLabel, Primary ? 23 : 16, Primary ? Dark : White);
+		if(Primary)
+		{
+			CUIRect Detail;
+			Text.HMargin(5, &Text);
+			Text.HSplitBottom(17, &Text, &Detail);
+			Label(Text, pLabel, 20, Dark);
+			Label(Detail, "Browse servers", 12, Dark);
+		}
+		else
+			Label(Text, pLabel, 16, White);
 		return Ui()->DoButtonLogic(&Id, 0, &Area, BUTTONFLAG_LEFT);
 	};
 
@@ -261,11 +273,11 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	Panel({Left - 3, 265, Width + 6, 243}, ColorRGBA(0.043f, 0.065f, 0.15f, 0.93f), false);
 	for(int i = 0; i < 4; ++i)
 		Graphics()->DrawRect(Left + 16, 313 + 49 * i, Width - 32, 1, Muted.WithAlpha(0.14f), IGraphics::CORNER_NONE, 0);
-	if(Action(s_Favorites, {Left, 268, Width, 41}, FontIcon::STAR, Localize("Favorites"), "F") || CheckHotKey(KEY_F))
+	if(Action(s_Favorites, {Left, 268, Width, 41}, FontIcon::STAR, "Favorite servers", "F") || CheckHotKey(KEY_F))
 		NewPage = CMenus::PAGE_FAVORITES;
-	if(Action(s_Demos, {Left, 317, Width, 41}, FontIcon::CLAPPERBOARD, Localize("Demos"), "D") || CheckHotKey(KEY_D))
+	if(Action(s_Demos, {Left, 317, Width, 41}, FontIcon::CLAPPERBOARD, "Watch demos", "D") || CheckHotKey(KEY_D))
 		NewPage = CMenus::PAGE_DEMOS;
-	if(Action(s_Editor, {Left, 366, Width, 41}, FontIcon::PEN_TO_SQUARE, Localize("Editor"), "E", false, GameClient()->Editor()->HasUnsavedData()) || CheckHotKey(KEY_E))
+	if(Action(s_Editor, {Left, 366, Width, 41}, FontIcon::PEN_TO_SQUARE, "Map editor", "E", false, GameClient()->Editor()->HasUnsavedData()) || CheckHotKey(KEY_E))
 	{
 		g_Config.m_ClEditor = 1;
 		Input()->MouseModeRelative();
@@ -276,15 +288,29 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		CUIRect Stop;
 		Local.VSplitRight(49, &Local, &Stop);
 		Stop.VSplitLeft(8, nullptr, &Stop);
-		if(Action(s_Local, Local, FontIcon::RIGHT_TO_BRACKET, Localize("Join"), "J", false, true) || CheckHotKey(KEY_J))
+		if(Action(s_Local, Local, FontIcon::RIGHT_TO_BRACKET, "Join local server", "J", false, true) || CheckHotKey(KEY_J))
 			GameClient()->m_LocalServer.Connect();
 		if(IconButton(s_Stop, Stop, FontIcon::STOP, Localize("Stop server"), Accent) || CheckHotKey(KEY_R))
 			GameClient()->m_LocalServer.KillServer();
 	}
-	else if(Action(s_Local, Local, FontIcon::NETWORK_WIRED, Localize("Run server"), "R") || CheckHotKey(KEY_R))
+	else if(Action(s_Local, Local, FontIcon::NETWORK_WIRED, "Start local server", "R") || CheckHotKey(KEY_R))
 		GameClient()->m_LocalServer.RunServer({});
 	if(Action(s_Settings, {Left, 464, Width, 41}, FontIcon::GEAR, Localize("Settings"), "S") || CheckHotKey(KEY_S))
 		NewPage = CMenus::PAGE_SETTINGS;
+
+	static CButtonContainer s_Guide;
+	const CUIRect Guide{Left, 512, Width, 30};
+	const bool GuideHot = Ui()->HotItem() == &s_Guide;
+	if(GuideHot || !g_Config.m_MeowTheme)
+		Guide.Draw(Ink, IGraphics::CORNER_ALL, 7);
+	Icon({Left, Guide.y, 48, Guide.h}, FontIcon::MAGNIFYING_GLASS, 13, GuideHot ? Accent : Muted);
+	Label({Left + 48, Guide.y, Width - 90, Guide.h}, "Quick guide", 14, GuideHot ? White : Muted);
+	const CUIRect GuideKey{Left + Width - 34, Guide.y + 5, 21, 20};
+	GuideKey.Draw(White.WithAlpha(0.12f), IGraphics::CORNER_ALL, 4);
+	Label(GuideKey, "K", 11, White, TEXTALIGN_MC);
+	Ui()->DoToolTip(&s_Guide, &Guide, "Search for a setting and jump to its menu.");
+	if(Ui()->DoButtonLogic(&s_Guide, 0, &Guide, BUTTONFLAG_LEFT) || CheckHotKey(KEY_K))
+		Console()->ExecuteLine("meow_settings 5", IConsole::CLIENT_ID_UNSPECIFIED);
 
 	static CButtonContainer s_News, s_Tutorial, s_Learn, s_Website, s_Discord, s_Console;
 	float X = Left;

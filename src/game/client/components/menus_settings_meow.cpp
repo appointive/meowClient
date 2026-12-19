@@ -47,9 +47,10 @@ void CMenus::OnConsoleInit()
 		else
 			return;
 		pMenus->m_MenusStart.CloseArcade();
-		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, (int)EMeowPage::MINIMAP) : 0);
+		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, (int)EMeowPage::GUIDE) : 0);
+		pMenus->m_FocusMeowSearch = pMenus->m_MeowPage == EMeowPage::GUIDE;
 		pMenus->SetActive(true);
-		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Trails & FX (1), Assists (2), ESP (3) or Minimap (4)");
+		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Trails (1), Assists (2), ESP (3), Minimap (4) or the quick guide (5)");
 }
 
 void CMenus::ConMeowProfile(IConsole::IResult *pResult, void *pUserData)
@@ -227,10 +228,16 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	};
 	const CTab aTabs[] = {
 		{EMeowPage::PROFILES, "Profiles", FontIcon::USER},
-		{EMeowPage::STUDIO, "Trails & FX", FontIcon::BRUSH},
+		{EMeowPage::STUDIO, "Trails & effects", FontIcon::BRUSH},
 		{EMeowPage::ASSISTS, "Assists", FontIcon::GEAR},
 		{EMeowPage::ESP, "ESP & Reach", FontIcon::EYE},
-		{EMeowPage::MINIMAP, "Minimap", FontIcon::MAP}};
+		{EMeowPage::MINIMAP, "Minimap", FontIcon::MAP},
+		{EMeowPage::GUIDE, "Quick guide", FontIcon::MAGNIFYING_GLASS}};
+	if(!Ui()->IsPopupOpen() && !GameClient()->m_GameConsole.IsActive() && Input()->ModifierIsPressed() && Input()->KeyPress(KEY_F))
+	{
+		m_MeowPage = EMeowPage::GUIDE;
+		m_FocusMeowSearch = true;
+	}
 	static CButtonContainer s_aTabs[std::size(aTabs)];
 	const CUIRect Nav = Row(MainView, 35, 14);
 	Nav.Draw(ColorRGBA(0x161f36), IGraphics::CORNER_ALL, 7);
@@ -246,7 +253,8 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		if(Active)
 			Graphics()->DrawRect(Area.x + 12, Area.y + Area.h - 2, Area.w - 24, 2, Accent, IGraphics::CORNER_ALL, 1);
 		CUIRect Title = Area;
-		if(W >= 118)
+		const bool ShowIcon = W >= 132;
+		if(ShowIcon)
 		{
 			const float Shift = (W - TextRender()->TextWidth(14, Tab.m_pName) - 23) * 0.5f;
 			Title.VSplitLeft(std::max(4.0f, Shift), nullptr, &Title);
@@ -257,9 +265,17 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 			Style.Text(Icon, Tab.m_pIcon, 13, Active ? Accent : Soft, TEXTALIGN_MC);
 			TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
 		}
-		Style.Text(Title, Tab.m_pName, 14, Active || Hot ? Meow::WHITE : Soft, W >= 118 ? TEXTALIGN_ML : TEXTALIGN_MC);
+		Style.Text(Title, Tab.m_pName, ShowIcon ? 14 : 12, Active || Hot ? Meow::WHITE : Soft, ShowIcon ? TEXTALIGN_ML : TEXTALIGN_MC);
 		if(Ui()->DoButtonLogic(&s_aTabs[i], Active, &Area, BUTTONFLAG_LEFT))
+		{
 			m_MeowPage = Tab.m_Page;
+			m_FocusMeowSearch = Tab.m_Page == EMeowPage::GUIDE;
+		}
+	}
+	if(m_MeowPage == EMeowPage::GUIDE)
+	{
+		RenderMeowGuide(MainView);
+		return;
 	}
 	if(m_MeowPage == EMeowPage::STUDIO)
 	{
@@ -301,7 +317,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 
 		Style.Text(Row(Right, 24), "Show minimap", 17);
 		static CButtonContainer s_aMode[3], s_aPosition[2];
-		const char *apModes[] = {"Off", "With ESP", "On"};
+		const char *apModes[] = {"Off", "With ESP", "This session"};
 		const int Mode = g_Config.m_MeowMinimap ? 2 : g_Config.m_MeowEspRadar;
 		const int Choice = Style.Options(Row(Right, 36, 5), s_aMode, apModes, Mode);
 		if(Choice != Mode)
@@ -310,13 +326,13 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 			if(Choice != 2)
 				g_Config.m_MeowEspRadar = Choice;
 		}
-		const char *apHints[] = {"Hidden even when ESP is on.", "Appears when you turn on ESP.", "Visible until disconnect, even with ESP off."};
+		const char *apHints[] = {"The minimap is hidden.", "Turn on ESP in the ESP & Reach tab to show the map.", "Visible until disconnect, even with ESP off."};
 		Style.Text(Row(Right, 20, 14), apHints[Choice], 12, Soft);
 		Style.Text(Row(Right, 21), "Position", 15);
 		const char *apPositions[] = {"Left", "Right"};
 		g_Config.m_MeowMapRight = Style.Options(Row(Right, 35, 10), s_aPosition, apPositions, g_Config.m_MeowMapRight);
 		Style.Slider(Row(Right, 26), "Map size", g_Config.m_MeowMapSize, 120, 220);
-		Style.Slider(Row(Right, 26), "View width", g_Config.m_MeowMapTiles, 16, 64, " tiles");
+		Style.Slider(Row(Right, 26), "View width", g_Config.m_MeowMapTiles, 16, 64, " tiles", "Choose fewer tiles to zoom in or more to see a wider area.");
 		Style.Slider(Row(Right, 26), "Player limit", g_Config.m_MeowEspLimit, 1, 64);
 		Style.Text(Row(Right, 21), "Layers", 15);
 		Pair("Walls", g_Config.m_MeowMapTerrain, "Hazards", g_Config.m_MeowMapHazards);
@@ -335,7 +351,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	}
 	if(m_MeowPage == EMeowPage::ESP)
 	{
-		Style.Toggle(Row(Left, 42, 10), "Enable ESP", g_Config.m_MeowEsp);
+		Style.Toggle(Row(Left, 42, 10), "Show player and reach guides", g_Config.m_MeowEsp);
 		const CUIRect Preview = Row(Left, 206, 6);
 		Preview.Draw(ColorRGBA(0x121c32), IGraphics::CORNER_ALL, 9);
 		const vec2 Delta = Ui()->MousePos() - Preview.Center();
@@ -356,7 +372,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 			Style.Text({B.x - 26, B.y + 17, 58, 15}, "16.9 tiles", 11, Soft);
 		}
 		Ui()->ClipDisable();
-		Style.Text(Row(Left, 20, 12), "Move the cursor over the preview to aim.", 12, Soft);
+		Style.Text(Row(Left, 20, 12), g_Config.m_MeowEsp ? "ESP is on. Move the cursor here to test your aim." : "Preview only. Turn on the switch above to use ESP.", 12, Soft);
 		Style.Text(Row(Left, 21), "Hook status", 15);
 		KeyPair("In range", Meow::MAP_REACH, "Blocked", Meow::MAP_BLOCKED);
 		KeyPair("Out of range", Meow::MAP_FAR, "Unavailable", Meow::MAP_DISABLED);
@@ -365,8 +381,8 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		Style.Text(Row(Left, 22), "The hammer ring turns green on contact.", 12, Soft);
 
 		Style.Text(Row(Right, 23), "Players", 16);
-		Pair("Frames", g_Config.m_MeowEspBoxes, "Distances", g_Config.m_MeowEspTags);
-		Pair("Tracers", g_Config.m_MeowEspTracers, "Edge arrows", g_Config.m_MeowEspArrows);
+		Pair("Player boxes", g_Config.m_MeowEspBoxes, "Distances", g_Config.m_MeowEspTags);
+		Pair("Player lines", g_Config.m_MeowEspTracers, "Edge arrows", g_Config.m_MeowEspArrows);
 		Right.HSplitTop(8, nullptr, &Right);
 		Style.Text(Row(Right, 23), "Reach guides", 16);
 		Pair("Hook", g_Config.m_MeowEspHook, "Hammer", g_Config.m_MeowEspHammer);
@@ -415,7 +431,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		Gap.Margin(10, &Hint);
 		Hint.HSplitMid(&Caption, &Hint, 2);
 		Style.Text(Caption, "Gap assist", 14);
-		Style.Text(Caption, "Keybind", 12, Accent, TEXTALIGN_MR);
+		Style.Text(Caption, "Change key", 12, Accent, TEXTALIGN_MR);
 		Style.Text(Hint, aHint, 12, Soft);
 		if(Ui()->DoButtonLogic(&s_Gap, 0, &Gap, BUTTONFLAG_LEFT))
 			g_Config.m_UiSettingsPage = SETTINGS_CONTROLS;
@@ -543,9 +559,9 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		else
 		{
 			Slot.VSplitRight(90, &Slot, &Save);
-			Style.Text(Slot, "Empty profile", 14, Soft);
+			Style.Text(Slot, "Empty slot", 14, Soft);
 		}
-		if(Style.Button(s_aSave[i], Save, Localize("Save")))
+		if(Style.Button(s_aSave[i], Save, Profile.m_Saved ? "Replace" : "Save current"))
 		{
 			m_PendingProfile = i;
 			if(Profile.m_Saved)
@@ -586,10 +602,15 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	if(aKey[0] && !aKey[1])
 		aKey[0] = str_uppercase(aKey[0]);
 	char aWheel[128];
-	str_format(aWheel, sizeof(aWheel), "%s   ·   %s", Localize("MeowClient wheel"), aKey[0] ? aKey : Localize("not bound"));
+	if(aKey[0])
+		str_format(aWheel, sizeof(aWheel), "Hold %s for quick settings", aKey);
+	else
+		str_copy(aWheel, "Choose a quick settings key");
 	static CButtonContainer s_Wheel;
-	if(Style.Button(s_Wheel, Row(Right, 36, 14), aWheel))
+	const CUIRect Wheel = Row(Right, 36, 14);
+	if(Style.Button(s_Wheel, Wheel, aWheel))
 		g_Config.m_UiSettingsPage = SETTINGS_CONTROLS;
+	Ui()->DoToolTip(&s_Wheel, &Wheel, "Change the wheel shortcut in Controls.");
 	const auto Status = GameClient()->Discord()->Status();
 	const CUIRect Discord = Row(Right, 24);
 	Style.Text(Discord, "Discord", 17);
@@ -615,4 +636,110 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	if(g_Config.m_MeowDiscord)
 		Style.Toggle(Row(Right, 36, 5), "Share public map and player count", g_Config.m_MeowDiscordMap);
 	Style.Text(Row(Right, 18), "Server addresses stay private.", 12, Soft);
+}
+
+void CMenus::RenderMeowGuide(CUIRect MainView)
+{
+	using Meow::Row;
+	const Meow::CSettingsStyle Style(Ui(), Graphics(), TextRender());
+	const ColorRGBA Accent = Meow::Accent();
+	const CUIRect Heading = Row(MainView, 25);
+	Style.Text(Heading, "What would you like to change?", 18);
+	Style.Text(Heading, m_MeowSearch.IsEmpty() ? "Ctrl + F to search" : "Enter opens the first result", 12, Meow::SOFT, TEXTALIGN_MR);
+	CUIRect Search = Row(MainView, 33, 12);
+	m_MeowSearch.SetEmptyText("Search settings, e.g. rainbow, hook or zoom");
+	if(m_FocusMeowSearch)
+	{
+		Ui()->SetActiveItem(&m_MeowSearch);
+		m_MeowSearch.SelectAll();
+		m_FocusMeowSearch = false;
+	}
+	Ui()->DoClearableEditBox(&m_MeowSearch, &Search, 14);
+
+	struct CTopic
+	{
+		const char *m_pName;
+		const char *m_pHint;
+		const char *m_pIcon;
+		const char *m_pKeywords;
+		EMeowPage m_Page;
+		int m_Settings = SETTINGS_MEOW;
+	};
+	const CTopic aTopics[] = {
+		{"Trail colors", "Pick a trail shape, then click a color swatch.", FontIcon::BRUSH,
+			"trails effects fx rainbow trans flag pride palette ribbon bubbles stars duration couleur traînée trainee trainée drapeau arc-en-ciel multicolor", EMeowPage::STUDIO},
+		{"Minimap", "Choose when to show it, then set the zoom.", FontIcon::MAP,
+			"mini map radar view width size grid terrain layer walls hazards side position carte taille grille murs gel glace", EMeowPage::MINIMAP},
+		{"Player profiles", "Save your current name and skin in a slot.", FontIcon::USER,
+			"discord presence profiles nickname character tee clan country edit apply switch identity profil pseudo nom personnage peau", EMeowPage::PROFILES},
+		{"ESP & reach", "See player distances and hook range.", FontIcon::EYE,
+			"overlay weapon trajectory reach hammer player lines boxes tracers arrows opacity aim cone esp guides portée portee grappin marteau distance joueurs", EMeowPage::ESP},
+		{"Pets & jump effects", "Choose a pet or add a burst to each jump.", FontIcon::HEART,
+			"trails effects fx kitten ghost bunny stars hearts confetti companion pet jump chat lapin fantôme compagnon saut effet buddy", EMeowPage::STUDIO},
+		{"Movement & aim", "Find gap assist, auto jump and aim settings.", FontIcon::GEAR,
+			"assists aimbot aiming hook angle marker center opening gap passage trou visée visee saut automatique mouvement aide", EMeowPage::ASSISTS},
+		{"Menu appearance", "Change the background, motion and accent.", FontIcon::IMAGE,
+			"theme animation input display palette color interface menu couleur fond écran ecran touches", EMeowPage::PROFILES},
+		{"Keyboard shortcuts", "Rebind gap assist or the quick settings wheel.", FontIcon::KEYBOARD,
+			"controls binds keybinds keys mouse input raccourcis touches clavier souris commandes roue", EMeowPage::GUIDE, SETTINGS_CONTROLS},
+		{"Screen & graphics", "Adjust resolution, fullscreen and frame rate.", FontIcon::VIDEO,
+			"performance display fps window monitor graphics résolution plein écran ecran graphismes affichage", EMeowPage::GUIDE, SETTINGS_GRAPHICS},
+		{"Sound & music", "Set volume or mute the menu music.", FontIcon::MUSIC,
+			"audio effects sound music volume son musique", EMeowPage::GUIDE, SETTINGS_SOUND}};
+	static CButtonContainer s_aTopics[std::size(aTopics)];
+	const char *pQuery = m_MeowSearch.GetString();
+	const bool OpenFirst = m_MeowSearch.IsActive() && Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER);
+	const float W = (MainView.w - 10) / 2;
+	const float H = (MainView.h - 32) / 5;
+	int Matches = 0;
+	for(size_t i = 0; i < std::size(aTopics); ++i)
+	{
+		const CTopic &Topic = aTopics[i];
+		const char *pNext = pQuery;
+		char aWord[96];
+		bool Match = true;
+		while((pNext = str_next_token(pNext, " \t", aWord, sizeof(aWord))))
+		{
+			if(!str_utf8_find_nocase(Topic.m_pName, aWord) && !str_utf8_find_nocase(Topic.m_pHint, aWord) && !str_utf8_find_nocase(Topic.m_pKeywords, aWord))
+			{
+				Match = false;
+				break;
+			}
+		}
+		if(!Match)
+			continue;
+
+		const CUIRect Card{MainView.x + (Matches % 2) * (W + 10), MainView.y + (Matches / 2) * (H + 8), W, H};
+		const bool Hot = Ui()->HotItem() == &s_aTopics[i];
+		const bool FirstMatch = Matches == 0 && !m_MeowSearch.IsEmpty() && m_MeowSearch.IsActive();
+		Card.Draw(Hot ? ColorRGBA(0x263552) : ColorRGBA(0x161f36), IGraphics::CORNER_ALL, 8);
+		CUIRect Icon, Line, Arrow, Title, Hint;
+		Card.VMargin(10, &Line);
+		Line.VSplitLeft(28, &Icon, &Line);
+		Line.VSplitLeft(8, nullptr, &Line);
+		Line.VSplitRight(16, &Line, &Arrow);
+		Line.HMargin((H - 43) * 0.5f, &Line);
+		Line.HSplitMid(&Title, &Hint, 4);
+		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
+		Style.Text(Icon, Topic.m_pIcon, 17, Accent, TEXTALIGN_MC);
+		Style.Text(Arrow, FontIcon::CHEVRON_RIGHT, 10, Hot ? Accent : Meow::SOFT, TEXTALIGN_MC);
+		TextRender()->SetFontPreset(EFontPreset::DEFAULT_FONT);
+		Style.Text(Title, Topic.m_pName, 15, FirstMatch ? Accent : Meow::WHITE);
+		Style.Text(Hint, Topic.m_pHint, 12, Meow::SOFT);
+		if(Ui()->DoButtonLogic(&s_aTopics[i], 0, &Card, BUTTONFLAG_LEFT) || (Matches == 0 && OpenFirst))
+		{
+			m_MeowSearch.Deactivate();
+			Ui()->SetActiveItem(nullptr);
+			m_MeowSearch.Clear();
+			g_Config.m_UiSettingsPage = Topic.m_Settings;
+			m_MeowPage = Topic.m_Page;
+			return;
+		}
+		++Matches;
+	}
+	if(!Matches)
+	{
+		Style.Text(Row(MainView, 36), "No matching settings", 16);
+		Style.Text(Row(MainView, 22), "Try a shorter search or clear the field to see all topics.", 13, Meow::SOFT);
+	}
 }

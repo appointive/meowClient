@@ -104,7 +104,7 @@ namespace Meow
 			return Selected;
 		}
 
-		void Slider(CUIRect Area, const char *pLabel, int &Value, int Min, int Max, const char *pSuffix = "") const
+		void Slider(CUIRect Area, const char *pLabel, int &Value, int Min, int Max, const char *pSuffix = "", const char *pHint = nullptr) const
 		{
 			CUIRect Label, Bar, Readout;
 			Area.VSplitLeft(std::min(134.0f, Area.w * 0.39f), &Label, &Bar);
@@ -119,6 +119,8 @@ namespace Meow
 			char aValue[48];
 			str_format(aValue, sizeof(aValue), "%d%s", Value, pSuffix);
 			Text(Readout, aValue, 13, SOFT, TEXTALIGN_MR);
+			if(pHint)
+				m_pUi->DoToolTip(&Value, &Area, pHint);
 		}
 
 		void Key(CUIRect Line, const char *pText, ColorRGBA Color, bool Square = false) const

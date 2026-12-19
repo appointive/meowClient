@@ -678,6 +678,7 @@ def meow_profiles(test_env):
 	for setting in effects:
 		client.command(setting)
 	client.command("meow_arcade")
+	client.command("meow_settings 5")
 	client.command("meow_settings 1")
 	client.command("meow_settings 2")
 	client.command("meow_settings 3")

@@ -14,10 +14,11 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 | F | Browse favorites |
 | M or click your nickname | Manage profiles, appearance and Discord |
 | A or click Arcade | Play Starfall |
-| B or click Trails | Choose trail colors and open Trails & FX |
+| B or click Trails | Choose trail colors and open Trails & effects |
 | C or click Assists | Manage assists and find your gap assist key |
 | V or click ESP | Configure the player overlay and reach guides |
 | G or click Minimap | Choose map position, size, zoom and layers |
+| K or click Quick guide | Search settings by topic |
 | S | Open settings |
 | D | Browse demos |
 | E | Open the map editor |
@@ -26,6 +27,10 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 | T | Start the tutorial |
 | N | Read the news |
 | Esc or Q | Open the quit confirmation |
+
+## Finding a setting
+
+Press **K** at home or **Ctrl+F** in any MeowClient settings tab to open **Quick guide**. Start typing, then click a topic or press **Enter** to open the first result. Try **rainbow**, **hook**, **zoom**, or French keywords such as **traînée**, **portée** and **carte**. Clear the search to see all topics again.
 
 ## Starfall
 
@@ -37,33 +42,33 @@ Press **A** at home and start a round with **Space** or **Enter**. Move your tee
 
 Starfall runs offline. You can also launch it from the console with `meow_arcade` when disconnected.
 
-## Trails & FX
+## Trails & effects
 
-Press **B** on the home screen, choose **Settings → MeowClient → Trails & FX**, or enter `meow_settings 1` in the console. Click the preview to jump. Pick a quick look with **Sakura**, **Nebula**, **Frost** or **Sunset**, or try **Surprise me** to shuffle colors and effects. Each option can be changed independently.
+Press **B** on the home screen, choose **Settings → MeowClient → Trails & effects**, or enter `meow_settings 1` in the console. Click the preview to jump. Pick a quick look with **Sakura**, **Nebula**, **Frost** or **Sunset**, or try **Surprise me** to shuffle colors and effects. Each option can be changed independently.
 
 | Control | Choices |
 | --- | --- |
-| Flying buddy | Kitten, ghost or bunny |
+| Flying pet | Kitten, ghost or bunny |
 | Jump effects | Stars, hearts or confetti |
-| Tee trail | Ribbon, stars or bubbles, lasting 80 to 600 ms |
+| Trail shape | Ribbon, stars or bubbles, lasting 80 to 600 ms |
 | Trail colors | Accent, animated Rainbow, Trans flag, Pride flag, Bisexual, Pansexual, Lesbian, Nonbinary, Asexual, Genderfluid, Aurora or Sunset |
 | Home animation | Petals, snow, fireflies or meteors |
 
 For a five-stripe trans flag trail, choose **Ribbon** and click the third swatch in the top row of **Trail colors**. Hover over any swatch to see its name. **Rainbow** cycles through hues, while **Pride flag** keeps six stripes visible together. **Stars** and **Bubbles** use the same palettes, one color per particle. Clicking a swatch turns the trail on and leaves your menu accent alone.
 
-You can turn each effect off. **Reset effects** restores the original pink ribbon and clears the buddy and jump effects. Quick looks and resets preserve your animation and background switches. Effects apply to your local player and are only visible on your screen. They are shared across your four profiles.
+You can turn each effect off. **Reset effects** restores the original pink ribbon and clears the pet and jump effects. Quick looks and resets preserve your animation and background switches. Effects apply to your local player and are only visible on your screen. They are shared across your four profiles.
 
 One more thing to try at home — pet the cat.
 
 ## In-game wheel
 
-Hold **M**, point at a section, then release to toggle its setting. Move back to the center or press **Esc** to cancel. The nine sections control the entities overlay, dynamic camera, tee trail, buddy, input display, name plates, jump effects, FPS counter and ESP. Turning a companion or jump effect back on restores its last wheel selection for this session.
+Hold **M**, point at a section, read the description below the wheel, then release to toggle its setting. Move back to the center or press **Esc** to cancel. The nine sections control the entities overlay, dynamic camera, tee trail, pet, input display, name plates, jump effects, FPS counter and ESP. Turning a companion or jump effect back on restores its last wheel selection for this session.
 
 MeowClient keeps any existing binding on **M**. Search for **MeowClient wheel** under **Settings → Controls** to choose a different key. The console command is `+meow_wheel`.
 
 ## ESP & Reach
 
-Press **V** at home or use **Settings → MeowClient → ESP & Reach**. In the console, enter `meow_settings 3`. Enable **ESP** or select **Full ESP** for all guides. **Reach only** shows just the hook and hammer. Use the **M** wheel to toggle the overlay without changing its layout.
+Press **V** at home or use **Settings → MeowClient → ESP & Reach**. In the console, enter `meow_settings 3`. Enable **Show player and reach guides** or select **Full ESP** for all guides. **Reach only** shows just the hook and hammer. Use the **M** wheel to toggle the overlay without changing its layout.
 
 The overlay needs the HUD. It uses only live tee positions received from the server. It turns off when you disconnect and remembers your display preferences. Only use it where server rules permit it.
 
@@ -75,7 +80,7 @@ The overlay needs the HUD. It uses only live tee positions received from the ser
 
 ## Minimap
 
-Press **G** at home or use **Settings → MeowClient → Minimap**. The console shortcut is `meow_settings 4`. Choose **On** for the current session, **With ESP** to follow the ESP switch or **Off** to hide the map. **Full ESP** selects **With ESP** and **Reach only** selects **Off**.
+Press **G** at home or use **Settings → MeowClient → Minimap**. The console shortcut is `meow_settings 4`. Choose **This session** to show the map until you disconnect, **With ESP** to follow the ESP switch or **Off** to hide the map. **Full ESP** selects **With ESP** and **Reach only** selects **Off**.
 
 The white arrow shows your aim. Nearby tees use the hook colors above. A blue ring marks a frozen tee. Edge arrows point toward tees outside the minimap. The player count excludes you. The map uses the server's visible player data and the static game and front layers. Moving doors and other dynamic obstacles can differ from the display.
 
@@ -83,7 +88,7 @@ Use **Map size** to resize the panel and **View width** to adjust the number of 
 
 ## Assists
 
-Only enable automation on servers that permit it. To try the features locally, select **Run server** at home, then **Join**. Use **C** at home, **Settings → MeowClient → Assists** in a game or `meow_settings 2` in the console.
+Only enable automation on servers that permit it. To try the features locally, select **Start local server** at home, then **Join local server**. Use **C** at home, **Settings → MeowClient → Assists** in a game or `meow_settings 2` in the console.
 
 - **Aimbot** points your weapon at a visible tee while you hold fire. You control when to shoot. It aims at the current position, so moving targets and curved projectiles can still miss.
 - **Hook aim** uses the hook range and checks for blocked paths. It takes priority if you hold both fire and hook.
@@ -109,7 +114,7 @@ The default Discord application is DDNet. For a custom application, use `meow_di
 
 ## Profiles and appearance
 
-Open **Settings → MeowClient → Profiles**. Select **Edit player** to edit your nickname, clan or country, or **Edit tee** to change your appearance. Return to MeowClient and click **Save** in one of the four slots. Use **Apply** to switch profiles. Slots store your main player's name, clan, country, eyes, 0.6 skin and custom colors. The dummy and 0.7 skin parts stay independent.
+Open **Settings → MeowClient → Profiles**. Select **Edit player** to edit your nickname, clan or country, or **Edit tee** to change your appearance. Return to MeowClient and click **Save current** in an empty slot or **Replace** to overwrite a saved profile. Use **Apply** to switch profiles. Slots store your main player's name, clan, country, eyes, 0.6 skin and custom colors. The dummy and 0.7 skin parts stay independent.
 
 The input display requires the in-game HUD. Turn off **Custom background** to use DDNet's map themes.
 
