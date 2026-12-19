@@ -162,6 +162,7 @@ void CGameClient::OnConsoleInit()
 					      &m_Scoreboard,
 					      &m_Statboard,
 					      &m_Motd,
+					      &m_MeowWheel,
 					      &m_Menus,
 					      &m_KeyBinder,
 					      &m_GameConsole,
@@ -174,6 +175,7 @@ void CGameClient::OnConsoleInit()
 						  &m_Chat, // chat has higher prio, due to that you can quit it by pressing esc
 						  &m_Scoreboard,
 						  &m_Motd, // for pressing esc to remove it
+						  &m_MeowWheel,
 						  &m_Spectator,
 						  &m_Emoticon,
 						  &m_ImportantAlert,
@@ -282,10 +284,7 @@ void CGameClient::OnConsoleInit()
 
 void CGameClient::InitializeLanguage()
 {
-	// set the language
 	g_Localization.LoadIndexfile(Storage(), Console());
-	if(g_Config.m_ClShowWelcome)
-		g_Localization.SelectDefaultLanguage(Console(), g_Config.m_ClLanguagefile, sizeof(g_Config.m_ClLanguagefile));
 	g_Localization.Load(g_Config.m_ClLanguagefile, Storage(), Console());
 }
 
@@ -373,7 +372,10 @@ void CGameClient::OnInit()
 	// update and swap after font loading, they are quite huge
 	Client()->UpdateAndSwap();
 
-	const char *pLoadingDDNetCaption = Localize("Loading DDNet Client");
+	// Load the menu scene before any component draws a loading screen.
+	auto &Scene = g_pData->m_aImages[IMAGE_MEOW];
+	Scene.m_Id = Graphics()->LoadTexture(Scene.m_pFilename, IStorage::TYPE_ALL);
+	const char *pLoadingDDNetCaption = Localize("Loading MeowClient");
 	const char *pLoadingMessageComponents = Localize("Initializing components");
 	const char *pLoadingMessageComponentsSpecial = Localize("Why are you slowmo replaying to read this?");
 	char aLoadingMessage[256];
@@ -415,7 +417,7 @@ void CGameClient::OnInit()
 			LoadExtrasSkin(g_Config.m_ClAssetExtras);
 		else if(g_pData->m_aImages[i].m_pFilename[0] == '\0') // handle special null image without filename
 			g_pData->m_aImages[i].m_Id = IGraphics::CTextureHandle();
-		else
+		else if(i != IMAGE_MEOW)
 			g_pData->m_aImages[i].m_Id = Graphics()->LoadTexture(g_pData->m_aImages[i].m_pFilename, IStorage::TYPE_ALL);
 		m_Menus.RenderLoading(pLoadingDDNetCaption, pLoadingMessageAssets, 1);
 	}

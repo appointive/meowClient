@@ -5205,20 +5205,28 @@ int main(int argc, const char **argv)
 	// init client's interfaces
 	pClient->InitInterfaces();
 
-	// execute config file
-	if(pStorage->FileExists(CONFIG_FILE, IStorage::TYPE_ALL))
+	// Import existing DDNet settings on first launch. Only write our own file.
+	const bool FirstLaunch = !pStorage->FileExists(CONFIG_FILE, IStorage::TYPE_ALL);
+	const char *pConfigFile = FirstLaunch ? "settings_ddnet.cfg" : CONFIG_FILE;
+	if(pStorage->FileExists(pConfigFile, IStorage::TYPE_ALL))
 	{
 		pConsole->SetUnknownCommandCallback(SaveUnknownCommandCallback, pClient);
-		if(!pConsole->ExecuteFile(CONFIG_FILE, IConsole::CLIENT_ID_UNSPECIFIED))
+		if(!pConsole->ExecuteFile(pConfigFile, IConsole::CLIENT_ID_UNSPECIFIED))
 		{
-			const char *pError = "Failed to load config from '" CONFIG_FILE "'.";
-			log_error("client", "%s", pError);
-			pClient->ShowMessageBox({.m_pTitle = "Config File Error", .m_pMessage = pError});
+			char aError[128];
+			str_format(aError, sizeof(aError), "Failed to load config from '%s'.", pConfigFile);
+			log_error("client", "%s", aError);
+			pClient->ShowMessageBox({.m_pTitle = "Config File Error", .m_pMessage = aError});
 			PerformAllCleanup();
 			return -1;
 		}
 		pConsole->SetUnknownCommandCallback(IConsole::EmptyUnknownCommandCallback, nullptr);
 	}
+
+	// MeowClient starts in English even when importing a localized DDNet config.
+	// A user's explicit choice in MeowClient or autoexec still takes precedence.
+	if(FirstLaunch)
+		g_Config.m_ClLanguagefile[0] = '\0';
 
 	// execute autoexec file
 	if(pStorage->FileExists(AUTOEXEC_CLIENT_FILE, IStorage::TYPE_ALL))

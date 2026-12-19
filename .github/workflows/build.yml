@@ -489,7 +489,7 @@ jobs:
         xcrun simctl install "$UDID" build-ios-sim/Debug-iphonesimulator/DDNet.app
         xcrun simctl launch --console-pty "$UDID" org.ddnet.client quit > simulator-console.log 2>&1
         cat simulator-console.log
-        grep -q "config: saved to settings_ddnet.cfg" simulator-console.log
+        grep -q "config: saved to settings_meow.cfg" simulator-console.log
 
     - name: Build iOS device app in release mode
       run: scripts/ios/cmake_ios.sh device DDNet org.ddnet.client Release build-ios-device

@@ -1,3 +1,9 @@
+# MeowClient
+
+MeowClient is a modified version of DDNet with an illustrated home screen, four player profiles and an in-game settings wheel. Press **A** at home to play Starfall or **B** to try companions, jump effects and trails in Effects Studio. MeowClient keeps DDNet's network protocol and game physics.
+
+See the [MeowClient guide](docs/MEOWCLIENT.md) for setup, shortcuts and tests. The original DDNet documentation follows below.
+
 [![DDraceNetwork](https://ddnet.org/ddnet-small.png)](https://ddnet.org)
 
 [![Build status](https://github.com/ddnet/ddnet/actions/workflows/build.yml/badge.svg?branch=master)](https://github.com/ddnet/ddnet/actions/workflows/build.yml?branch=master)

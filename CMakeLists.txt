@@ -207,7 +207,7 @@ if(NOT "${CMAKE_CURRENT_BINARY_DIR}" STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}")
 endif()
 
 set(SERVER_EXECUTABLE DDNet-Server CACHE STRING "Name of the built server executable")
-set(CLIENT_EXECUTABLE DDNet CACHE STRING "Name of the built client executable")
+set(CLIENT_EXECUTABLE MeowClient CACHE STRING "Name of the built client executable")
 set(IOS_BUNDLE_IDENTIFIER "org.ddnet.client" CACHE STRING "iOS bundle identifier")
 
 ########################################################################
@@ -1791,6 +1791,8 @@ set(EXPECTED_DATA
   menuimages/local_server.png
   menuimages/play_game.png
   menuimages/settings.png
+  meow.png
+  meow_logo.png
   particles.png
   race_flag.png
   shader/pipeline.frag
@@ -2709,6 +2711,7 @@ if(CLIENT)
     components/menu_background.h
     components/menus.cpp
     components/menus.h
+    components/menus_arcade.cpp
     components/menus_browser.cpp
     components/menus_demo.cpp
     components/menus_ingame.cpp
@@ -2724,12 +2727,19 @@ if(CLIENT)
     components/menus_settings_general.cpp
     components/menus_settings_graphics.cpp
     components/menus_settings_language.cpp
+    components/menus_settings_meow.cpp
+    components/menus_settings_meow_studio.cpp
     components/menus_settings_player.cpp
     components/menus_settings_sound.cpp
     components/menus_settings_tee.cpp
     components/menus_settings_tee7.cpp
     components/menus_start.cpp
     components/menus_start.h
+    components/meow.cpp
+    components/meow.h
+    components/meow_arcade.h
+    components/meow_wheel.cpp
+    components/meow_wheel.h
     components/motd.cpp
     components/motd.h
     components/multiview.cpp
@@ -3481,6 +3491,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     mapitems_test.cpp
     math_test.cpp
     mem_test.cpp
+    meow_arcade_test.cpp
     mutes_test.cpp
     name_ban_test.cpp
     net_test.cpp

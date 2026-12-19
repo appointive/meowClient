@@ -33,6 +33,7 @@
 #include <game/client/components/console.h>
 #include <game/client/components/key_binder.h>
 #include <game/client/components/menu_background.h>
+#include <game/client/components/meow.h>
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui_listbox.h>
@@ -712,7 +713,11 @@ void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std
 		// the menu background is not loaded yet.
 		return;
 	}
-	if(!GameClient()->m_MenuBackground.Render())
+	if(g_Config.m_MeowTheme)
+	{
+		m_MenusStart.RenderScene(false);
+	}
+	else if(!GameClient()->m_MenuBackground.Render())
 	{
 		RenderBackground();
 	}
@@ -721,9 +726,14 @@ void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std
 
 	CUIRect Box;
 	Ui()->Screen()->Margin(160.0f, &Box);
+	if(g_Config.m_MeowTheme)
+	{
+		const float Width = std::min(425.0f, Ui()->Screen()->w - 40);
+		Box = {Ui()->Screen()->Center().x - Width / 2, 222, Width, 156};
+	}
 
 	Graphics()->TextureClear();
-	Box.Draw(ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f), IGraphics::CORNER_ALL, 15.0f);
+	Box.Draw(g_Config.m_MeowTheme ? ColorRGBA(0.04f, 0.055f, 0.14f, 0.92f) : ColorRGBA(0, 0, 0, 0.5f), IGraphics::CORNER_ALL, 15.0f);
 	Box.Margin(20.0f, &Box);
 
 	CUIRect Label;
@@ -740,7 +750,16 @@ void CMenus::RenderLoadingDirect(const char *pCaption, const char *pContent, std
 		Box.HSplitBottom(30.0f, &Box, nullptr);
 		Box.HSplitBottom(25.0f, &Box, &ProgressBar);
 		ProgressBar.VMargin(20.0f, &ProgressBar);
-		Ui()->RenderProgressBar(ProgressBar, std::clamp(Progress.value(), 0.0f, 1.0f));
+		const float Value = std::clamp(Progress.value(), 0.0f, 1.0f);
+		if(g_Config.m_MeowTheme)
+		{
+			ProgressBar.HMargin(9, &ProgressBar);
+			ProgressBar.Draw(ColorRGBA(1, 1, 1, 0.16f), IGraphics::CORNER_ALL, 3);
+			ProgressBar.w *= Value;
+			ProgressBar.Draw(Meow::Accent(), IGraphics::CORNER_ALL, std::min(3.0f, ProgressBar.w / 2));
+		}
+		else
+			Ui()->RenderProgressBar(ProgressBar, Value);
 	}
 
 	Graphics()->SetColor(1.0, 1.0, 1.0, 1.0);
@@ -809,7 +828,7 @@ void CMenus::OnInit()
 {
 	if(g_Config.m_ClShowWelcome)
 	{
-		m_Popup = POPUP_LANGUAGE;
+		m_Popup = POPUP_FIRST_LAUNCH;
 		m_CreateDefaultFavoriteCommunities = true;
 	}
 
@@ -1024,7 +1043,13 @@ void CMenus::Render()
 	}
 	else
 	{
-		if(!GameClient()->m_MenuBackground.Render())
+		if(g_Config.m_MeowTheme)
+		{
+			const bool ShowHome = m_ShowStart && m_Popup == POPUP_NONE;
+			const bool Welcome = m_Popup == POPUP_LANGUAGE || m_Popup == POPUP_FIRST_LAUNCH;
+			m_MenusStart.RenderScene(ClientState == IClient::STATE_OFFLINE && (ShowHome || Welcome));
+		}
+		else if(!GameClient()->m_MenuBackground.Render())
 		{
 			RenderBackground();
 		}
@@ -1174,6 +1199,12 @@ void CMenus::Render()
 
 void CMenus::RenderPopupFullscreen(CUIRect Screen)
 {
+	if(m_Popup == POPUP_FIRST_LAUNCH || m_Popup == POPUP_LANGUAGE)
+	{
+		RenderMeowWelcome(Screen);
+		return;
+	}
+
 	char aBuf[1536];
 	const char *pTitle = "";
 	const char *pExtraText = "";
@@ -1230,18 +1261,6 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		pTitle = Localize("Quit");
 		pExtraText = Localize("Are you sure that you want to quit?");
 	}
-	else if(m_Popup == POPUP_FIRST_LAUNCH)
-	{
-		pTitle = Localize("Welcome to DDNet");
-		str_format(aBuf, sizeof(aBuf), "%s\n\n%s\n\n%s\n\n%s",
-			Localize("DDraceNetwork is a cooperative online game where the goal is for you and your group of tees to reach the finish line of the map. As a newcomer you should start on Novice servers, which host the easiest maps. Consider the ping to choose a server close to you."),
-			Localize("Use k key to kill (restart), q to pause and watch other players. See settings for other key binds."),
-			Localize("It's recommended that you check the settings to adjust them to your liking before joining a server."),
-			Localize("Please enter your nickname below."));
-		pExtraText = aBuf;
-		pButtonText = Localize("Ok");
-		TopAlign = true;
-	}
 	else if(m_Popup == POPUP_JOIN_TUTORIAL)
 	{
 		pTitle = Localize("Joining Tutorial server");
@@ -1276,10 +1295,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 
 	CUIRect Box, Part;
 	Box = Screen;
-	if(m_Popup != POPUP_FIRST_LAUNCH)
-	{
-		Box.Margin(150.0f, &Box);
-	}
+	Box.Margin(150.0f, &Box);
 
 	// Background
 	Box.Draw(BgColor, IGraphics::CORNER_ALL, 15.0f);
@@ -1307,7 +1323,7 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		ExtraText.VMargin(20.0f, &ExtraText);
 		if(pExtraText[0] != '\0')
 		{
-			const float ExtraTextFontSize = m_Popup == POPUP_FIRST_LAUNCH ? 16.0f : 20.0f;
+			const float ExtraTextFontSize = 20.0f;
 
 			if(TopAlign)
 				Ui()->DoLabel(&ExtraText, pExtraText, ExtraTextFontSize, TEXTALIGN_TL, {.m_MaxWidth = ExtraText.w});
@@ -1468,22 +1484,6 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 			Ui()->DoLabel(&Label, Localize("Name"), 18.0f, TEXTALIGN_ML);
 			Ui()->DoLabel(&Name, pEntry->m_Info.m_aName, 18.0f, TEXTALIGN_ML);
 		}
-	}
-	else if(m_Popup == POPUP_LANGUAGE)
-	{
-		CUIRect Button;
-		Screen.Margin(150.0f, &Box);
-		Box.HSplitTop(20.0f, nullptr, &Box);
-		Box.HSplitBottom(20.0f, &Box, nullptr);
-		Box.HSplitBottom(24.0f, &Box, &Button);
-		Box.HSplitBottom(20.0f, &Box, nullptr);
-		Box.VMargin(20.0f, &Box);
-		const bool Activated = RenderLanguageSelection(Box);
-		Button.VMargin(120.0f, &Button);
-
-		static CButtonContainer s_Button;
-		if(DoButton_Menu(&s_Button, Localize("Ok"), 0, &Button) || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE) || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER) || Activated)
-			m_Popup = POPUP_FIRST_LAUNCH;
 	}
 	else if(m_Popup == POPUP_RENAME_DEMO)
 	{
@@ -1710,56 +1710,6 @@ void CMenus::RenderPopupFullscreen(CUIRect Screen)
 		Ui()->DoLabel(&Part, aBuf, 18.0f, TEXTALIGN_TL, MessageProps);
 	}
 #endif
-	else if(m_Popup == POPUP_FIRST_LAUNCH)
-	{
-		CUIRect Label, TextBox, Skip, Join;
-
-		Box.HSplitBottom(20.f, &Box, &Part);
-		Box.HSplitBottom(24.f, &Box, &Part);
-		Part.VMargin(80.0f, &Part);
-		Part.VSplitMid(&Skip, &Join);
-		Skip.VMargin(20.0f, &Skip);
-		Join.VMargin(20.0f, &Join);
-
-		static CButtonContainer s_JoinTutorialButton;
-		if(DoButton_Menu(&s_JoinTutorialButton, Localize("Join Tutorial Server"), 0, &Join) || Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER))
-		{
-			Client()->RequestDDNetInfo();
-			m_Popup = g_Config.m_BrIndicateFinished ? POPUP_POINTS : POPUP_NONE;
-			JoinTutorial();
-		}
-
-		static CButtonContainer s_SkipTutorialButton;
-		if(DoButton_Menu(&s_SkipTutorialButton, Localize("Skip Tutorial"), 0, &Skip) || Ui()->ConsumeHotkey(CUi::HOTKEY_ESCAPE))
-		{
-			Client()->RequestDDNetInfo();
-			m_JoinTutorial.m_Queued = false;
-			m_Popup = g_Config.m_BrIndicateFinished ? POPUP_POINTS : POPUP_NONE;
-		}
-
-		Box.HSplitBottom(20.f, &Box, &Part);
-		Box.HSplitBottom(24.f, &Box, &Part);
-
-		Part.VSplitLeft(30.0f, nullptr, &Part);
-		str_format(aBuf, sizeof(aBuf), "%s\n(%s)",
-			Localize("Show DDNet map finishes in server browser"),
-			Localize("transmits your player name to info.ddnet.org"));
-
-		if(DoButton_CheckBox(&g_Config.m_BrIndicateFinished, aBuf, g_Config.m_BrIndicateFinished, &Part))
-			g_Config.m_BrIndicateFinished ^= 1;
-
-		Box.HSplitBottom(20.f, &Box, &Part);
-		Box.HSplitBottom(24.f, &Box, &Part);
-
-		Part.VSplitLeft(60.0f, nullptr, &Label);
-		Label.VSplitLeft(100.0f, nullptr, &TextBox);
-		TextBox.VSplitLeft(20.0f, nullptr, &TextBox);
-		TextBox.VSplitRight(60.0f, &TextBox, nullptr);
-		Ui()->DoLabel(&Label, Localize("Nickname"), 16.0f, TEXTALIGN_ML);
-		static CLineInput s_PlayerNameInput(g_Config.m_PlayerName, sizeof(g_Config.m_PlayerName));
-		s_PlayerNameInput.SetEmptyText(Client()->PlayerName());
-		Ui()->DoEditBox(&s_PlayerNameInput, &TextBox, 12.0f);
-	}
 	else if(m_Popup == POPUP_JOIN_TUTORIAL)
 	{
 		CUIRect ButtonBar, StatusLabel, ProgressLabel, ProgressIndicator;
@@ -2331,6 +2281,7 @@ bool CMenus::OnInput(const IInput::CEvent &Event)
 
 void CMenus::OnStateChange(int NewState, int OldState)
 {
+	m_MenusStart.CloseArcade();
 	// reset active item
 	Ui()->SetActiveItem(nullptr);
 
@@ -2436,6 +2387,12 @@ void CMenus::UpdateColors()
 	ms_ColorTabbarInactiveOutgame = ColorRGBA(0.0f, 0.0f, 0.0f, 0.25f);
 	ms_ColorTabbarActiveOutgame = ColorRGBA(0.0f, 0.0f, 0.0f, 0.5f);
 	ms_ColorTabbarHoverOutgame = ColorRGBA(1.0f, 1.0f, 1.0f, 0.25f);
+	if(g_Config.m_MeowTheme)
+	{
+		ms_ColorTabbarInactiveOutgame = ColorRGBA(0.10f, 0.13f, 0.23f, 0.84f);
+		ms_ColorTabbarActiveOutgame = ColorRGBA(0.04f, 0.055f, 0.13f, 0.85f);
+		ms_ColorTabbarHoverOutgame = Meow::Accent().WithAlpha(0.58f);
+	}
 
 	const float ColorIngameScaleI = 0.5f;
 	const float ColorIngameScaleA = 0.2f;
@@ -2555,7 +2512,7 @@ int CMenus::MenuImageScan(const char *pName, int IsDir, int DirType, void *pUser
 	str_truncate(MenuImage.m_aName, sizeof(MenuImage.m_aName), pName, str_length(pName) - str_length(pExtension));
 	pSelf->m_vMenuImages.push_back(MenuImage);
 
-	pSelf->RenderLoading(Localize("Loading DDNet Client"), Localize("Loading menu images"), 0);
+	pSelf->RenderLoading(Localize("Loading MeowClient"), Localize("Loading menu images"), 0);
 
 	return 0;
 }

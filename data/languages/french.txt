@@ -977,7 +977,7 @@ Website
 == Site web
 
 Settings
-== Configurations
+== Paramètres
 
 Stop server
 == Arrêter le serveur
@@ -1358,8 +1358,8 @@ Weapons
 == Armes
 
 [Graphics error]
-Failed during initialization. Try to change gfx_backend to OpenGL or Vulkan in settings_ddnet.cfg in the config directory and try again.
-== Échec lors de l'initialisation. Essayez de changer gfx_backend à OpenGL ou Vulkan dans le fichier settings_ddnet.cfg dans le dossier de configuration et réessayez.
+Failed during initialization. Try to change gfx_backend to OpenGL or Vulkan in settings_meow.cfg in the config directory and try again.
+== Échec lors de l'initialisation. Essayez de changer gfx_backend à OpenGL ou Vulkan dans le fichier settings_meow.cfg dans le dossier de configuration et réessayez.
 
 [Graphics error]
 An error during command recording occurred. Try to update your GPU drivers.
@@ -1378,8 +1378,8 @@ Failed to swap framebuffers. Try to update your GPU drivers.
 == Échec de l'échange de tampons d'images. Essayez de mettre à jour vos pilotes GPU.
 
 [Graphics error]
-Unknown error. Try to change gfx_backend to OpenGL or Vulkan in settings_ddnet.cfg in the config directory and try again.
-== Erreur inconnue. Essayez de changer gfx_backend à OpenGL ou Vulkan dans le fichier settings_ddnet.cfg dans le dossier de configuration et réessayez.
+Unknown error. Try to change gfx_backend to OpenGL or Vulkan in settings_meow.cfg in the config directory and try again.
+== Erreur inconnue. Essayez de changer gfx_backend à OpenGL ou Vulkan dans le fichier settings_meow.cfg dans le dossier de configuration et réessayez.
 
 [Graphics error]
 Could not initialize the given graphics backend, reverting to the default backend now.
@@ -2524,7 +2524,7 @@ The extra menu with the given number is activated.
 == 
 
 Credits
-== 
+== Crédits
 
 Show spectator cursor
 == 
@@ -2680,7 +2680,7 @@ Open the saves file
 == 
 
 Show FPS
-== 
+== Afficher les FPS
 
 Renders your frame rate in the top right
 == 
@@ -2701,13 +2701,13 @@ No skins match your filter criteria
 == 
 
 Join
-== 
+== Rejoindre
 
 Download
 == 
 
 not bound
-== 
+== Non attribuée
 
 Show cursor
 == 
@@ -2720,6 +2720,84 @@ Mute
 
 Unmute emoticons
 == 
+
+Refreshing…
+== Actualisation…
+
+%d servers
+== %d serveurs
+
+Enter
+== Entrée
+
+Player profiles
+== Profils de joueur
+
+Apply
+== Activer
+
+Delete this profile?
+== Supprimer ce profil ?
+
+Empty slot
+== Emplacement libre
+
+Replace this profile with the current player?
+== Remplacer ce profil par celui du joueur actuel ?
+
+Saves your name, clan, country, eyes and 0.6 skin.
+== Sauvegarde le pseudo, le clan, le pays, les yeux et le skin 0.6.
+
+Accent color
+== Couleur d’accent
+
+MeowClient background
+== Décor MeowClient
+
+Falling petals
+== Pétales animés
+
+Tee trail
+== Traînée du tee
+
+Duration (ms)
+== Durée (ms)
+
+Show my inputs
+== Afficher mes commandes
+
+MeowClient wheel
+== Roue MeowClient
+
+Enable
+== Activer
+
+Disable
+== Désactiver
+
+Welcome to MeowClient
+== Bienvenue sur MeowClient
+
+Show my completed maps
+== Afficher mes cartes terminées
+
+New to DDNet? Learn to jump and hook in the tutorial.
+== Le tutoriel t’apprend à sauter et à utiliser le grappin.
+
+Continue
+== Continuer
+
+Camera
+== Caméra
+
+Name plates
+== Pseudos
+
+Inputs
+== Commandes
+
+Loading MeowClient
+== Chargement de MeowClient
 
 Mute emoticons
 == 

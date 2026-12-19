@@ -553,5 +553,8 @@ void CBinds::SetDDRaceBinds(bool FreeOnly)
 		Bind(KEY_W, "+jump", FreeOnly);
 	}
 
-	g_Config.m_ClDDRaceBindsSet = 3;
+	if(g_Config.m_ClDDRaceBindsSet < 4)
+		Bind(KEY_M, "+meow_wheel", FreeOnly);
+
+	g_Config.m_ClDDRaceBindsSet = 4;
 }

@@ -1453,7 +1453,7 @@ public:
 			if((pCursor->m_Flags & TEXTFLAG_RENDER) != 0)
 			{
 				ColorRGBA TextColor = DefaultTextColor();
-				ColorRGBA TextColorOutline = DefaultTextOutlineColor();
+				ColorRGBA TextColorOutline = GetTextOutlineColor();
 				RenderTextContainer(TextCont, TextColor, TextColorOutline);
 			}
 			DeleteTextContainer(TextCont);

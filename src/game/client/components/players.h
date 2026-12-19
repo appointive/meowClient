@@ -35,6 +35,23 @@ class CPlayers : public CComponent
 		const CNetObj_Character *pPlayerChar,
 		int ClientId);
 	bool IsPlayerInfoAvailable(int ClientId) const;
+	void RenderMeowEffects(int LocalClientId);
+	int m_PreviousJump = 0;
+	float m_BurstStart = -1;
+	vec2 m_BurstPos = vec2(0, 0);
+	vec2 m_BuddyOffset = vec2(0, 0);
+	int m_BuddySide = -1;
+	struct CTrailPoint
+	{
+		vec2 m_Pos;
+		float m_Time;
+	};
+	// 600 ms at 100 samples/s, plus the head of the trail.
+	static constexpr int TRAIL_CAPACITY = 64;
+	CTrailPoint m_aTrail[TRAIL_CAPACITY];
+	int m_TrailHead = 0;
+	int m_TrailSize = 0;
+	int m_TrailClient = -1;
 
 	int m_WeaponEmoteQuadContainerIndex;
 	int m_aWeaponSpriteMuzzleQuadContainerIndex[NUM_WEAPONS];
@@ -54,6 +71,7 @@ public:
 
 	int Sizeof() const override { return sizeof(*this); }
 	void OnInit() override;
+	void OnReset() override { m_TrailSize = 0; }
 	void OnRender() override;
 
 	const std::shared_ptr<CManagedTeeRenderInfo> &NinjaTeeRenderInfo() const { return m_pNinjaTeeRenderInfo; }

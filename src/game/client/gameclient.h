@@ -55,6 +55,7 @@
 #include "components/mapsounds.h"
 #include "components/menu_background.h"
 #include "components/menus.h"
+#include "components/meow_wheel.h"
 #include "components/motd.h"
 #include "components/multiview.h"
 #include "components/nameplates.h"
@@ -162,6 +163,7 @@ public:
 	CKeyBinder m_KeyBinder;
 	CParticles m_Particles;
 	CMenus m_Menus;
+	CMeowWheel m_MeowWheel;
 	CSkins m_Skins;
 	CSkins7 m_Skins7;
 	CCountryFlags m_CountryFlags;

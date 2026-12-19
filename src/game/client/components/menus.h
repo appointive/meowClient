@@ -593,6 +593,32 @@ protected:
 	void RenderLanguageSettings(CUIRect MainView);
 	bool RenderLanguageSelection(CUIRect MainView);
 
+	// menus_settings_meow.cpp
+	struct CMeowProfile
+	{
+		bool m_Saved = false;
+		char m_aName[sizeof(g_Config.m_PlayerName)] = {};
+		char m_aClan[sizeof(g_Config.m_PlayerClan)] = {};
+		char m_aSkin[sizeof(g_Config.m_ClPlayerSkin)] = {};
+		int m_Country = CountryCode::DEFAULT;
+		int m_Eyes = 0;
+		int m_CustomColor = 0;
+		unsigned m_Body = 0;
+		unsigned m_Feet = 0;
+	};
+	static constexpr int NUM_MEOW_PROFILES = 4;
+	CMeowProfile m_aMeowProfiles[NUM_MEOW_PROFILES];
+	int m_PendingProfile = 0;
+	void SaveMeowProfile();
+	void DeleteMeowProfile();
+	void LoadMeowProfile(int Slot);
+	void RenderSettingsMeow(CUIRect MainView);
+	void RenderMeowStudio(CUIRect MainView);
+	bool m_MeowStudio = false;
+	void RenderMeowWelcome(CUIRect Screen);
+	static void ConMeowProfile(IConsole::IResult *pResult, void *pUserData);
+	static void SaveMeowProfiles(IConfigManager *pConfigManager, void *pUserData);
+
 	// found in menus_settings_player.cpp
 	void RenderSettingsPlayer(CUIRect MainView);
 
@@ -672,6 +698,7 @@ public:
 	void SetActive(bool Active);
 
 	void OnInterfacesInit(CGameClient *pClient) override;
+	void OnConsoleInit() override;
 	void OnInit() override;
 
 	void OnStateChange(int NewState, int OldState) override;
@@ -717,6 +744,7 @@ public:
 		SETTINGS_DDNET,
 		SETTINGS_ASSETS,
 		SETTINGS_CREDITS,
+		SETTINGS_MEOW,
 
 		SETTINGS_LENGTH,
 	};

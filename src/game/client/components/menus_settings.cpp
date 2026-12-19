@@ -10,6 +10,7 @@
 #include <engine/shared/config.h>
 
 #include <game/client/components/menu_background.h>
+#include <game/client/components/meow.h>
 #include <game/client/gameclient.h>
 #include <game/client/ui.h>
 #include <game/localization.h>
@@ -51,14 +52,16 @@ void CMenus::RenderSettings(CUIRect MainView)
 		Localize("Sound"),
 		Localize("DDNet"),
 		Localize("Assets"),
-		Localize("Credits")};
+		Localize("Credits"),
+		"MeowClient"};
 	static CButtonContainer s_aTabButtons[SETTINGS_LENGTH];
+	const ColorRGBA Active = Meow::Accent().WithAlpha(0.64f);
 
 	for(int i = 0; i < SETTINGS_LENGTH; i++)
 	{
 		TabBar.HSplitTop(10.0f, nullptr, &TabBar);
 		TabBar.HSplitTop(26.0f, &Button, &TabBar);
-		if(DoButton_MenuTab(&s_aTabButtons[i], apTabs[i], g_Config.m_UiSettingsPage == i, &Button, IGraphics::CORNER_R, &m_aAnimatorsSettingsTab[i]))
+		if(DoButton_MenuTab(&s_aTabButtons[i], apTabs[i], g_Config.m_UiSettingsPage == i, &Button, IGraphics::CORNER_R, &m_aAnimatorsSettingsTab[i], nullptr, g_Config.m_MeowTheme ? &Active : nullptr))
 			g_Config.m_UiSettingsPage = i;
 	}
 
@@ -119,6 +122,10 @@ void CMenus::RenderSettings(CUIRect MainView)
 	{
 		GameClient()->m_MenuBackground.ChangePosition(CMenuBackground::POS_SETTINGS_CREDITS);
 		RenderSettingsCredits(MainView);
+	}
+	else if(g_Config.m_UiSettingsPage == SETTINGS_MEOW)
+	{
+		RenderSettingsMeow(MainView);
 	}
 	else
 	{

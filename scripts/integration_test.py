@@ -661,6 +661,52 @@ def start_client(test_env):
 	client.wait_for_exit()
 
 
+@test
+def meow_profiles(test_env):
+	original = os.path.join(test_env.tmp_dir, "settings_ddnet.cfg")
+	settings = os.path.join(test_env.tmp_dir, "settings_meow.cfg")
+	legacy = 'player_name "Mochi"\nplayer_clan "First"\ncl_languagefile "languages/french.txt"\nunbindall\nbind m "zoom"\ncl_race_binds_set 3\n'
+	with open(original, "w", encoding="utf-8") as file:
+		file.write(legacy)
+
+	args = ["cl_save_settings 1", "cl_show_welcome 0", "br_indicate_finished 0", "snd_enable 0"]
+	client = test_env.client(args)
+	client.wait_for_startup()
+	client.command(r'meow_profile 2 "A\"B" "X\\Y" "default" 250 2 1 101010 121212')
+	client.command("meow_accent 2")
+	effects = ["meow_buddy 3", "meow_weather 2", "meow_burst 1", "meow_trail_style 3", "meow_trail_palette 2", "meow_starfall_best 425"]
+	for setting in effects:
+		client.command(setting)
+	client.command("meow_arcade")
+	client.command("meow_settings 1")
+	client.exit()
+	client.wait_for_exit()
+	with open(settings, encoding="utf-8-sig") as file:
+		first = file.read()
+	assert 'player_name "Mochi"' in first
+	assert "languages/french.txt" not in first
+	assert 'bind m "zoom"' in first
+
+	client = test_env.client(args)
+	client.wait_for_startup()
+	client.command("meow_load 2")
+	client.command("meow_load 5")  # Invalid and empty slots must leave the player unchanged.
+	client.command("meow_load 1")
+	client.command('cl_languagefile "languages/french.txt"')
+	client.exit()
+	client.wait_for_exit()
+	with open(settings, encoding="utf-8-sig") as file:
+		second = file.read()
+	assert r'player_name "A\"B"' in second and r'player_clan "X\\Y"' in second
+	assert "player_country 250" in second and "player_default_eyes 2" in second
+	assert "meow_accent 2" in second
+	for setting in effects:
+		assert setting in first and setting in second
+	assert 'cl_languagefile "languages/french.txt"' in second
+	with open(original, encoding="utf-8") as file:
+		assert file.read() == legacy
+
+
 # TODO: make this less verbose
 @test
 def client_can_connect(test_env):
@@ -1024,7 +1070,9 @@ def main():
 	parser.add_argument("test", metavar="TEST", nargs="?", help="name of test to run")
 	args = parser.parse_args()
 
-	ddnet = os.path.join(args.builddir, f"DDNet{EXE_SUFFIX}")
+	ddnet = os.path.join(args.builddir, f"MeowClient{EXE_SUFFIX}")
+	if not os.path.exists(ddnet):
+		ddnet = os.path.join(args.builddir, f"DDNet{EXE_SUFFIX}")
 	ddnet_server = os.path.join(args.builddir, f"DDNet-Server{EXE_SUFFIX}")
 	ddnet_mastersrv = os.path.join(args.builddir, f"mastersrv{EXE_SUFFIX}")
 	if not os.path.exists(ddnet):

@@ -16,6 +16,7 @@
 #include <game/client/animstate.h>
 #include <game/client/components/camera.h>
 #include <game/client/components/controls.h>
+#include <game/client/components/meow.h>
 #include <game/client/components/scoreboard.h>
 #include <game/client/components/voting.h>
 #include <game/client/gameclient.h>
@@ -1664,6 +1665,38 @@ void CHud::OnNewSnapshot()
 	}
 }
 
+void CHud::RenderMeowInputs()
+{
+	const auto &Controls = GameClient()->m_Controls;
+	const int Dummy = g_Config.m_ClDummy;
+	const auto &InputData = Controls.m_aInputData[Dummy];
+	const bool aPressed[] = {
+		Controls.m_aInputDirectionLeft[Dummy] != 0,
+		Controls.m_aInputDirectionRight[Dummy] != 0,
+		InputData.m_Jump != 0,
+		InputData.m_Hook != 0,
+		(InputData.m_Fire & 1) != 0};
+	const char *apLabels[] = {"←", "→", Localize("Jump"), Localize("Hook"), Localize("Fire")};
+	constexpr float FontSize = 6.0f;
+	float aWidths[std::size(apLabels)];
+	float Total = 0;
+	for(size_t i = 0; i < std::size(apLabels); ++i)
+	{
+		aWidths[i] = std::max(14.0f, TextRender()->TextWidth(FontSize, apLabels[i]) + 8.0f);
+		Total += aWidths[i] + 2;
+	}
+	float X = (m_Width - Total + 2) * 0.5f;
+	const float Y = m_Height - 22;
+	for(size_t i = 0; i < std::size(apLabels); ++i)
+	{
+		Graphics()->DrawRect(X, Y, aWidths[i], 13, aPressed[i] ? Meow::Accent() : ColorRGBA(0.03f, 0.05f, 0.12f, 0.70f), IGraphics::CORNER_ALL, 3);
+		TextRender()->TextColor(aPressed[i] ? ColorRGBA(0.04f, 0.05f, 0.11f, 1) : TextRender()->DefaultTextColor());
+		TextRender()->Text(X + (aWidths[i] - TextRender()->TextWidth(FontSize, apLabels[i])) / 2, Y + 3.5f, FontSize, apLabels[i], -1);
+		X += aWidths[i] + 2;
+	}
+	TextRender()->TextColor(TextRender()->DefaultTextColor());
+}
+
 void CHud::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
@@ -1695,6 +1728,8 @@ void CHud::OnRender()
 			RenderSpectatorCount();
 			RenderMovementInformation();
 			RenderDDRaceEffects();
+			if(g_Config.m_MeowInputs && Client()->State() == IClient::STATE_ONLINE)
+				RenderMeowInputs();
 		}
 		else if(GameClient()->m_Snap.m_SpecInfo.m_Active)
 		{

@@ -264,6 +264,7 @@ void CMenus::RenderThemeSelection(CUIRect MainView)
 
 	if(OldSelected != SelectedTheme)
 	{
+		g_Config.m_MeowTheme = 0;
 		const CTheme &Theme = vThemes[SelectedTheme];
 		str_copy(g_Config.m_ClMenuMap, Theme.m_Name.c_str());
 		GameClient()->m_MenuBackground.LoadMenuBackground(Theme.m_HasDay, Theme.m_HasNight);

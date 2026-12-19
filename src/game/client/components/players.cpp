@@ -20,6 +20,7 @@
 #include <game/client/components/controls.h>
 #include <game/client/components/effects.h>
 #include <game/client/components/flow.h>
+#include <game/client/components/meow.h>
 #include <game/client/components/skins.h>
 #include <game/client/components/sounds.h>
 #include <game/client/gameclient.h>
@@ -948,6 +949,72 @@ inline bool CPlayers::IsPlayerInfoAvailable(int ClientId) const
 	       GameClient()->m_Snap.m_apPlayerInfos[ClientId] != nullptr;
 }
 
+void CPlayers::RenderMeowEffects(int LocalClientId)
+{
+	if((!g_Config.m_MeowTrail && !g_Config.m_MeowBuddy && !g_Config.m_MeowBurst) || LocalClientId < 0 || !IsPlayerInfoAvailable(LocalClientId) ||
+		GameClient()->m_Snap.m_SpecInfo.m_Active || Client()->State() != IClient::STATE_ONLINE)
+	{
+		m_TrailSize = 0;
+		return;
+	}
+
+	const float Now = Client()->LocalTime();
+	const float Duration = g_Config.m_MeowTrailDuration / 1000.0f;
+	const auto &Player = GameClient()->m_aClients[LocalClientId];
+	const vec2 Pos = Player.m_RenderPos;
+	const int Jump = Player.m_RenderCur.m_Jumped;
+	const auto &Last = m_aTrail[m_TrailHead];
+	// Never draw effects across a teleport, respawn or dummy switch.
+	if(!m_TrailSize || m_TrailClient != LocalClientId || Now < Last.m_Time || Now - Last.m_Time > Duration || distance(Pos, Last.m_Pos) > 96.0f)
+	{
+		m_TrailSize = 0;
+		m_BurstStart = -1;
+		m_BuddySide = -1;
+		m_BuddyOffset = vec2(-39, -27);
+		m_TrailClient = LocalClientId;
+	}
+	else
+	{
+		if(Jump & ~m_PreviousJump & 3)
+		{
+			m_BurstStart = Now;
+			m_BurstPos = Pos + vec2(0, 12);
+		}
+		if(std::abs(Pos.x - Last.m_Pos.x) > 0.1f)
+			m_BuddySide = Pos.x > Last.m_Pos.x ? -1 : 1;
+		const vec2 Target(m_BuddySide * 39.0f, -27);
+		m_BuddyOffset += (Target - m_BuddyOffset) * std::min(Client()->RenderFrameTime() * 9.0f, 1.0f);
+	}
+	m_PreviousJump = Jump;
+	if(!m_TrailSize || Now - Last.m_Time >= 0.01f)
+	{
+		m_TrailHead = (m_TrailHead + 1) % TRAIL_CAPACITY;
+		m_aTrail[m_TrailHead] = {Pos, Now};
+		m_TrailSize = std::min(m_TrailSize + 1, TRAIL_CAPACITY);
+	}
+	Graphics()->TextureClear();
+	Graphics()->QuadsBegin();
+	Meow::Burst(Graphics(), m_BurstPos, Now - m_BurstStart, 20);
+	vec2 Previous = Pos;
+	vec2 Edge(0, 0);
+	for(int i = 0; g_Config.m_MeowTrail && i < m_TrailSize; ++i)
+	{
+		const CTrailPoint &Point = m_aTrail[(m_TrailHead - i + TRAIL_CAPACITY) % TRAIL_CAPACITY];
+		const float Fade = 1.0f - (Now - Point.m_Time) / Duration;
+		if(Fade <= 0.0f)
+		{
+			m_TrailSize = i;
+			break;
+		}
+		if(distance(Previous, Point.m_Pos) < 0.25f)
+			continue;
+		Meow::Trail(Graphics(), Previous, Point.m_Pos, Edge, Fade, Now, 20, i);
+		Previous = Point.m_Pos;
+	}
+	Meow::Buddy(Graphics(), Pos + m_BuddyOffset, 11, Now, m_BuddySide);
+	Graphics()->QuadsEnd();
+}
+
 void CPlayers::OnRender()
 {
 	if(Client()->State() != IClient::STATE_ONLINE && Client()->State() != IClient::STATE_DEMOPLAYBACK)
@@ -1011,6 +1078,7 @@ void CPlayers::OnRender()
 
 	// render everyone else's hook, then our own
 	const int LocalClientId = GameClient()->m_Snap.m_LocalClientId;
+	RenderMeowEffects(LocalClientId);
 	for(int ClientId = 0; ClientId < MAX_CLIENTS; ClientId++)
 	{
 		if(ClientId == LocalClientId || !IsPlayerInfoAvailable(ClientId))
