@@ -1,5 +1,6 @@
 #include "menus.h"
 #include "meow.h"
+#include "meow_esp.h"
 
 #include <base/str.h>
 
@@ -43,9 +44,9 @@ void CMenus::OnConsoleInit()
 		else
 			return;
 		pMenus->m_MenusStart.CloseArcade();
-		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, 2) : 0);
+		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, 3) : 0);
 		pMenus->SetActive(true);
-		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Effects Studio (1) or Assists (2)");
+		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Effects Studio (1), Assists (2) or ESP (3)");
 }
 
 void CMenus::ConMeowProfile(IConsole::IResult *pResult, void *pUserData)
@@ -253,6 +254,81 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 
 	CUIRect Left, Right;
 	MainView.VSplitMid(&Left, &Right, 22);
+	if(m_MeowPage == EMeowPage::ESP)
+	{
+		Label(Row(Left, 35, 14), "ESP & Reach", 23, Accent);
+		CUIRect Title = Row(Right, 35, 14), Back;
+		Title.VSplitRight(116, &Title, &Back);
+		Label(Title, "Display", 21, Accent);
+		static CButtonContainer s_Back, s_Minimal, s_Full;
+		if(Button(s_Back, Back, "Back to assists"))
+			m_MeowPage = EMeowPage::ASSISTS;
+		Toggle(Left, "Enable ESP", g_Config.m_MeowEsp);
+		const CUIRect Preview = Row(Left, 209, 10);
+		Preview.Draw(ColorRGBA(0.03f, 0.05f, 0.14f, 0.96f), IGraphics::CORNER_ALL, 9);
+		const vec2 Delta = Ui()->MousePos() - Preview.Center();
+		const vec2 Aim = Ui()->MouseHovered(&Preview) && length(Delta) > 1 ? normalize(Delta) : direction(-0.19f);
+		Ui()->ClipEnable(&Preview);
+		Meow::DrawEspPreview(Graphics(), Preview, Aim);
+		CTeeRenderInfo Info;
+		Info.Apply(GameClient()->m_Skins.Find(g_Config.m_ClPlayerSkin));
+		Info.ApplyColors(g_Config.m_ClPlayerUseCustomColor, g_Config.m_ClPlayerColorBody, g_Config.m_ClPlayerColorFeet);
+		Info.m_Size = 36;
+		RenderTools()->RenderTee(CAnimState::GetIdle(), &Info, EMOTE_NORMAL, Aim, Preview.Center() + vec2(0, 3));
+		if(g_Config.m_MeowEspTags)
+		{
+			const float R = std::min(Preview.h * 0.39f, Preview.w * 0.25f);
+			const vec2 A = Preview.Center() + vec2(0.75f, -0.37f) * R;
+			const vec2 B = Preview.Center() + vec2(-1.32f, 0.54f) * R;
+			Label({A.x - 24, A.y - 35, 54, 15}, "9.9 tiles", 11, Soft);
+			Label({B.x - 26, B.y + 17, 58, 15}, "16.9 tiles", 11, Soft);
+		}
+		Ui()->ClipDisable();
+		Label(Row(Left, 18, 12), "Preview   /   Move your cursor to aim", 12, Soft);
+		auto Key = [&](const char *pText, ColorRGBA Color) {
+			CUIRect Line = Row(Left, 19, 3);
+			Graphics()->DrawRect(Line.x + 2, Line.y + 5, 9, 9, Color, IGraphics::CORNER_ALL, 4.5f);
+			Line.VSplitLeft(20, nullptr, &Line);
+			Label(Line, pText, 12, Soft);
+		};
+		Key("In hook range   /   Hammer contact", ColorRGBA(0.21f, 1, 0.76f));
+		Key("Blocked hook   /   Hammer area", ColorRGBA(1, 0.79f, 0.29f));
+		Key("Outside hook range", ColorRGBA(1, 0.35f, 0.59f));
+		Key("Weapon path   /   Frozen radar marker", ColorRGBA(0.32f, 0.82f, 1));
+		Key("Player hook unavailable", ColorRGBA(0.68f, 0.72f, 0.82f));
+
+		auto Pair = [&](const char *pA, int &A, const char *pB, int &B) {
+			CUIRect ColA, ColB;
+			Row(Right, 39).VSplitMid(&ColA, &ColB, 6);
+			Toggle(ColA, pA, A);
+			Toggle(ColB, pB, B);
+		};
+		Pair("Frames", g_Config.m_MeowEspBoxes, "Distances", g_Config.m_MeowEspTags);
+		Pair("Tracers", g_Config.m_MeowEspTracers, "Edge arrows", g_Config.m_MeowEspArrows);
+		Pair("Radar", g_Config.m_MeowEspRadar, "Aim cone", g_Config.m_MeowEspCone);
+		Pair("Hook reach", g_Config.m_MeowEspHook, "Hammer", g_Config.m_MeowEspHammer);
+		Toggle(Right, "Weapon trajectory", g_Config.m_MeowEspWeapon);
+		CUIRect Limit = Row(Right, 28, 12);
+		Ui()->DoScrollbarOption(&g_Config.m_MeowEspLimit, &g_Config.m_MeowEspLimit, &Limit, "Nearest players", 1, 64);
+		CUIRect Opacity = Row(Right, 28, 16);
+		Ui()->DoScrollbarOption(&g_Config.m_MeowEspOpacity, &g_Config.m_MeowEspOpacity, &Opacity, "Opacity (%)", 30, 100);
+		CUIRect Minimal, Full;
+		Row(Right, 36, 12).VSplitMid(&Minimal, &Full, 6);
+		const bool Simple = Button(s_Minimal, Minimal, "Reach only");
+		const bool All = Button(s_Full, Full, "Full ESP", true);
+		if(Simple || All)
+		{
+			g_Config.m_MeowEsp = 1;
+			g_Config.m_MeowEspBoxes = g_Config.m_MeowEspTags = !Simple;
+			g_Config.m_MeowEspTracers = g_Config.m_MeowEspArrows = !Simple;
+			g_Config.m_MeowEspRadar = g_Config.m_MeowEspCone = !Simple;
+			g_Config.m_MeowEspWeapon = !Simple;
+			g_Config.m_MeowEspHook = g_Config.m_MeowEspHammer = 1;
+		}
+		Label(Row(Right, 20, 3), "ESP switches off when you disconnect.", 12, Soft);
+		Label(Row(Right, 20), "Use only where server rules allow it.", 12, ColorRGBA(1, 0.79f, 0.46f));
+		return;
+	}
 	if(m_MeowPage == EMeowPage::ASSISTS)
 	{
 		Label(Row(Left, 35, 14), "Assists", 23, Accent);
@@ -268,11 +344,14 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		Label(Row(Left, 20, 17), "Hold hook to aim within hook range.", 13, Soft);
 		Toggle(Left, "Auto jump", g_Config.m_MeowAutoJump);
 		Label(Row(Left, 20, 17), "Hold jump to jump again on landing.", 13, Soft);
-		const bool Enabled = g_Config.m_MeowAimbot || g_Config.m_MeowHookAim || g_Config.m_MeowAutoJump;
+		const bool Enabled = g_Config.m_MeowAimbot || g_Config.m_MeowHookAim || g_Config.m_MeowAutoJump || g_Config.m_MeowEsp;
 		if(Button(s_Disable, Row(Left, 38), "Turn off all assists", Enabled))
 			CControls::DisableMeowAssists();
 		Label(Row(Left, 23), "Assists switch off when you disconnect.", 13, Soft);
 		Label(Row(Left, 23), "Use only where automation is allowed.", 13, ColorRGBA(1, 0.79f, 0.46f));
+		static CButtonContainer s_Esp;
+		if(Button(s_Esp, Row(Left, 36), "ESP & Reach   (V)", true))
+			m_MeowPage = EMeowPage::ESP;
 
 		// Show the selected angle and range with the same selector as the game.
 		CUIRect Field = Row(Right, 185, 13);

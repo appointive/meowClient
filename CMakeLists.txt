@@ -2739,6 +2739,8 @@ if(CLIENT)
     components/meow.h
     components/meow_arcade.h
     components/meow_assists.h
+    components/meow_esp.cpp
+    components/meow_esp.h
     components/meow_wheel.cpp
     components/meow_wheel.h
     components/motd.cpp
@@ -3494,6 +3496,7 @@ if((GTEST_FOUND OR DOWNLOAD_GTEST) AND SERVER)
     mem_test.cpp
     meow_arcade_test.cpp
     meow_assists_test.cpp
+    meow_esp_test.cpp
     mutes_test.cpp
     name_ban_test.cpp
     net_test.cpp

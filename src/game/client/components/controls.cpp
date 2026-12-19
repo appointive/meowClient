@@ -70,6 +70,7 @@ void CControls::OnPlayerDeath()
 
 void CControls::DisableMeowAssists()
 {
+	g_Config.m_MeowEsp = 0;
 	g_Config.m_MeowAimbot = 0;
 	g_Config.m_MeowHookAim = 0;
 	g_Config.m_MeowAutoJump = 0;

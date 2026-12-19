@@ -117,7 +117,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		str_copy(aStatus, Localize("No servers found"));
 	else
 		str_format(aStatus, sizeof(aStatus), Localize("%d servers"), Count);
-	const float StatusWidth = std::min(Width, Right - 603 - Left);
+	const float StatusWidth = std::min(Width, Right - 718 - Left);
 	if(StatusWidth >= 64)
 	{
 		const CUIRect StatusBar{Left, 23, StatusWidth, 28};
@@ -127,7 +127,7 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Label({Left + 21, 23, StatusWidth - 21, 28}, aStatus, 12, Muted);
 	}
 
-	static CButtonContainer s_Arcade, s_Studio, s_Assists, s_Cat;
+	static CButtonContainer s_Arcade, s_Studio, s_Assists, s_Esp, s_Cat;
 	auto Shortcut = [&](CButtonContainer &Id, float X, const char *pIcon, const char *pLabel, const char *pKey, ColorRGBA Color) {
 		const CUIRect Area{X, 19, 106, 36};
 		Panel(Area, Ink, Ui()->HotItem() == &Id);
@@ -138,12 +138,14 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 		Label(Key, pKey, 11, White, TEXTALIGN_MC);
 		return Ui()->DoButtonLogic(&Id, 0, &Area, BUTTONFLAG_LEFT);
 	};
-	if(Shortcut(s_Arcade, Right - 593, FontIcon::STAR, "Arcade", "A", ColorRGBA(1, 0.83f, 0.39f)) || CheckHotKey(KEY_A))
+	if(Shortcut(s_Arcade, Right - 708, FontIcon::STAR, "Arcade", "A", ColorRGBA(1, 0.83f, 0.39f)) || CheckHotKey(KEY_A))
 		OpenArcade();
-	if(Shortcut(s_Studio, Right - 478, FontIcon::BRUSH, "Trails", "B", Accent) || CheckHotKey(KEY_B))
+	if(Shortcut(s_Studio, Right - 593, FontIcon::BRUSH, "Trails", "B", Accent) || CheckHotKey(KEY_B))
 		Console()->ExecuteLine("meow_settings 1", IConsole::CLIENT_ID_UNSPECIFIED);
-	if(Shortcut(s_Assists, Right - 363, FontIcon::GEAR, "Assists", "C", Accent) || CheckHotKey(KEY_C))
+	if(Shortcut(s_Assists, Right - 478, FontIcon::GEAR, "Assists", "C", Accent) || CheckHotKey(KEY_C))
 		Console()->ExecuteLine("meow_settings 2", IConsole::CLIENT_ID_UNSPECIFIED);
+	if(Shortcut(s_Esp, Right - 363, FontIcon::EYE, "ESP", "V", ColorRGBA(0.35f, 0.98f, 0.82f)) || CheckHotKey(KEY_V))
+		Console()->ExecuteLine("meow_settings 3", IConsole::CLIENT_ID_UNSPECIFIED);
 
 	if(g_Config.m_MeowTheme)
 	{

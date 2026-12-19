@@ -16,6 +16,7 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 | A or click Arcade | Play Starfall |
 | B or click Trails | Choose trail colors and open Effects Studio |
 | C or click Assists | Configure aimbot, hook aim and auto jump |
+| V or click ESP | Configure the player overlay, radar and reach guides |
 | S | Open settings |
 | D | Browse demos |
 | E | Open the map editor |
@@ -55,9 +56,21 @@ One more thing to try at home — pet the cat.
 
 ## In-game wheel
 
-Hold **M**, point at a section, then release to toggle its setting. Move back to the center or press **Esc** to cancel. The eight sections control the entities overlay, dynamic camera, tee trail, buddy, input display, name plates, jump effects and FPS counter. Turning a companion or jump effect back on restores its last wheel selection for this session.
+Hold **M**, point at a section, then release to toggle its setting. Move back to the center or press **Esc** to cancel. The nine sections control the entities overlay, dynamic camera, tee trail, buddy, input display, name plates, jump effects, FPS counter and ESP. Turning a companion or jump effect back on restores its last wheel selection for this session.
 
 MeowClient keeps any existing binding on **M**. Search for **MeowClient wheel** under **Settings → Controls** to choose a different key. The console command is `+meow_wheel`.
+
+## ESP & Reach
+
+Press **V** at home or use **Settings → MeowClient → Assists → ESP & Reach**. In the console, enter `meow_settings 3`. Enable **ESP** or select **Full ESP** for all guides. **Reach only** shows just the hook and hammer. Use the **M** wheel to toggle the overlay without changing its layout.
+
+The overlay needs the HUD. It uses only live tee positions received from the server. It turns off when you disconnect and remembers your display preferences. Only use it where server rules permit it.
+
+- **Hook reach** shows the maximum length in tiles. When the path meets a surface or hook teleport, the gold label shows the distance to that point followed by the maximum. Green frames indicate tees within range along a clear direct path. Gold means the path is blocked, pink means outside range and gray means player hooking is unavailable for that tee.
+- **Hammer** shows the strike area in front of you. It turns green when a compatible tee's center is inside. The guide works even while another weapon is selected.
+- **Weapon trajectory** uses the current tuning. Gun and grenade dots show the initial flight, up to five seconds. Laser and DDNet shotgun lines end at the first surface. These estimates omit player collisions, bounces and paths beyond teleports.
+- **Aim cone** displays the angle and range from Assists. It does not activate automatic aiming.
+- **Radar** centers on you. Dots beyond its radius stay on the rim, and frozen tees have a blue outline. **Nearest players** limits the number of tracked tees. **Distances** adds the name when standard name plates are off. One tile is 32 world units.
 
 ## Assists
 

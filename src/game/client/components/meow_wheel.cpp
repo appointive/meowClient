@@ -46,7 +46,8 @@ namespace
 		{Localizable("Inputs"), FontIcon::KEYBOARD, &g_Config.m_MeowInputs, "toggle meow_inputs 0 1"},
 		{Localizable("Name plates"), FontIcon::USER, &g_Config.m_ClNamePlates, "toggle cl_nameplates 0 1"},
 		{Localizable("Jump FX"), FontIcon::STAR, &g_Config.m_MeowBurst, nullptr},
-		{"FPS", FontIcon::VIDEO, &g_Config.m_ClShowfps, "toggle cl_showfps 0 1"}};
+		{"FPS", FontIcon::VIDEO, &g_Config.m_ClShowfps, "toggle cl_showfps 0 1"},
+		{"ESP", FontIcon::EYE, &g_Config.m_MeowEsp, "toggle meow_esp 0 1"}};
 	constexpr int NUM_ACTIONS = std::size(ACTIONS);
 	constexpr float STEP = 2.0f * pi / NUM_ACTIONS;
 }

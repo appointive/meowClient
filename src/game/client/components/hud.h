@@ -82,6 +82,7 @@ class CHud : public CComponent
 	void RenderDummyActions();
 	void RenderMovementInformation();
 	void RenderMeowInputs();
+	void RenderMeowEsp();
 
 	void UpdateMovementInformationTextContainer(STextContainerIndex &TextContainer, float FontSize, float Value, float &PrevValue);
 	void RenderMovementInformationTextContainer(STextContainerIndex &TextContainer, const ColorRGBA &Color, float X, float Y);

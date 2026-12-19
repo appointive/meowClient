@@ -618,7 +618,8 @@ protected:
 	{
 		PROFILES,
 		STUDIO,
-		ASSISTS
+		ASSISTS,
+		ESP
 	};
 	EMeowPage m_MeowPage = EMeowPage::PROFILES;
 	void RenderMeowWelcome(CUIRect Screen);
