@@ -1,5 +1,7 @@
 #include "nameplates.h"
 
+#include "meow.h"
+
 #include <engine/font_icons.h>
 #include <engine/graphics.h>
 #include <engine/shared/config.h>
@@ -622,7 +624,7 @@ public:
 	CNamePlate m_aNamePlates[MAX_CLIENTS];
 };
 
-void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *pPlayerInfo, float Alpha)
+void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *pPlayerInfo, float Alpha, bool ShowTitle)
 {
 	// Get screen edges to avoid rendering offscreen
 	CScreenRect ScreenRect = Graphics()->GetScreen();
@@ -764,6 +766,15 @@ void CNamePlates::RenderNamePlateGame(vec2 Position, const CNetObj_PlayerInfo *p
 	CNamePlate &NamePlate = m_pData->m_aNamePlates[pPlayerInfo->m_ClientId];
 	NamePlate.Update(*GameClient(), Data);
 	NamePlate.Render(*GameClient(), Position - vec2(0.0f, (float)g_Config.m_ClNamePlatesOffset));
+	if(ShowTitle)
+	{
+		float Offset = std::max(32.0f, g_Config.m_ClNamePlatesOffset + NamePlate.Size().y + 4.0f);
+		// Leave room for the two-second emoticon above the character.
+		const int Elapsed = Client()->GameTick(g_Config.m_ClDummy) - ClientData.m_EmoticonStartTick;
+		if(g_Config.m_ClShowEmotes && !ClientData.m_EmoticonIgnore && ClientData.m_EmoticonStartTick >= 0 && Elapsed >= 0 && Elapsed < 2 * Client()->GameTickSpeed())
+			Offset = std::max(Offset, 94.0f);
+		Meow::DrawTitle(Graphics(), TextRender(), g_Config.m_MeowTitle, Position - vec2(0, Offset), 288.0f, Client()->LocalTime());
+	}
 }
 
 void CNamePlates::RenderNamePlatePreview(vec2 Position, int Dummy)
@@ -863,17 +874,20 @@ void CNamePlates::OnRender()
 	if(IVideo::Current())
 		ShowDirection = g_Config.m_ClVideoShowDirection;
 #endif
-	if(!g_Config.m_ClNamePlates && !g_Config.m_ClNamePlatesOwn && ShowDirection == 0)
+	const bool ShowTitle = g_Config.m_MeowTitleShow && g_Config.m_MeowTitle[0] && Client()->State() == IClient::STATE_ONLINE && !GameClient()->m_Snap.m_SpecInfo.m_Active;
+	const bool ShowPlates = g_Config.m_ClNamePlates || g_Config.m_ClNamePlatesOwn || ShowDirection != 0;
+	if(!ShowPlates && !ShowTitle)
 		return;
 
 	for(int i = 0; i < MAX_CLIENTS; i++)
 	{
 		const CNetObj_PlayerInfo *pInfo = GameClient()->m_Snap.m_apPlayerInfos[i];
-		if(!pInfo)
+		const bool LocalTitle = ShowTitle && i == GameClient()->m_Snap.m_LocalClientId;
+		if(!pInfo || (!ShowPlates && !LocalTitle))
 			continue;
 
 		// Each player can also have a spectator char whose name plate is displayed independently
-		if(GameClient()->m_aClients[i].m_SpecCharPresent)
+		if(ShowPlates && GameClient()->m_aClients[i].m_SpecCharPresent)
 		{
 			const vec2 RenderPos = GameClient()->m_aClients[i].m_SpecChar;
 			RenderNamePlateGame(RenderPos, pInfo, 0.4f);
@@ -882,7 +896,7 @@ void CNamePlates::OnRender()
 		if(GameClient()->m_Snap.m_aCharacters[i].m_Active)
 		{
 			const vec2 RenderPos = GameClient()->m_aClients[i].m_RenderPos;
-			RenderNamePlateGame(RenderPos, pInfo, 1.0f);
+			RenderNamePlateGame(RenderPos, pInfo, 1.0f, LocalTitle);
 		}
 	}
 }

@@ -47,10 +47,10 @@ void CMenus::OnConsoleInit()
 		else
 			return;
 		pMenus->m_MenusStart.CloseArcade();
-		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, (int)EMeowPage::GUIDE) : 0);
+		pMenus->m_MeowPage = static_cast<EMeowPage>(pResult->NumArguments() ? std::clamp(pResult->GetInteger(0), 0, (int)EMeowPage::TITLE) : 0);
 		pMenus->m_FocusMeowSearch = pMenus->m_MeowPage == EMeowPage::GUIDE;
 		pMenus->SetActive(true);
-		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Trails (1), Assists (2), ESP (3), Minimap (4) or the quick guide (5)");
+		g_Config.m_UiSettingsPage = SETTINGS_MEOW; }, this, "Open profiles (0), Trails (1), Assists (2), ESP (3), Minimap (4), Quick guide (5) or Title (6)");
 }
 
 void CMenus::ConMeowProfile(IConsole::IResult *pResult, void *pUserData)
@@ -228,6 +228,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	};
 	const CTab aTabs[] = {
 		{EMeowPage::PROFILES, "Profiles", FontIcon::USER},
+		{EMeowPage::TITLE, "Title", FontIcon::STAR},
 		{EMeowPage::STUDIO, "Trails & effects", FontIcon::BRUSH},
 		{EMeowPage::ASSISTS, "Assists", FontIcon::GEAR},
 		{EMeowPage::ESP, "ESP & Reach", FontIcon::EYE},
@@ -253,7 +254,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		if(Active)
 			Graphics()->DrawRect(Area.x + 12, Area.y + Area.h - 2, Area.w - 24, 2, Accent, IGraphics::CORNER_ALL, 1);
 		CUIRect Title = Area;
-		const bool ShowIcon = W >= 132;
+		const bool ShowIcon = W >= 124;
 		if(ShowIcon)
 		{
 			const float Shift = (W - TextRender()->TextWidth(14, Tab.m_pName) - 23) * 0.5f;
@@ -280,6 +281,11 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	if(m_MeowPage == EMeowPage::STUDIO)
 	{
 		RenderMeowStudio(MainView);
+		return;
+	}
+	if(m_MeowPage == EMeowPage::TITLE)
+	{
+		RenderMeowTitle(MainView);
 		return;
 	}
 
@@ -677,8 +683,8 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 			"skins body feet appearance personnage peau couleur pieds corps", EMeowPage::GUIDE, SETTINGS_TEE},
 		{"Weapons & items", "Choose no_v4 or another game pack.", FontIcon::LAYER_GROUP,
 			"assets game skin pink weapons items hook crosshair gun hammer ninja armor health flags no v4 rose armes objets viseur grappin marteau", EMeowPage::GUIDE, SETTINGS_ASSETS, ASSETS_TAB_GAME},
-		{"Mouse pointer", "Switch between the ghost cursor and arrow.", FontIcon::ARROW_UP_RIGHT_FROM_SQUARE,
-			"ghostcursor menus pointer mouse cursor style curseur souris pointeur fantome fantôme flèche", EMeowPage::PROFILES},
+		{"Menu & cursor", "Change the pointer, background and accent.", FontIcon::IMAGE,
+			"theme animation motion appearance input display palette color interface menu couleur fond écran ecran touches ghostcursor menus pointer mouse cursor style curseur souris pointeur fantome fantôme flèche", EMeowPage::PROFILES},
 		{"Player profiles", "Save your current name and skin in a slot.", FontIcon::USER,
 			"discord presence profiles nickname character tee clan country edit apply switch identity profil pseudo nom personnage peau", EMeowPage::PROFILES},
 		{"ESP & reach", "See player distances and hook range.", FontIcon::EYE,
@@ -687,8 +693,8 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 			"trails effects fx kitten ghost bunny stars hearts confetti companion pet jump chat lapin fantôme compagnon saut effet buddy", EMeowPage::STUDIO},
 		{"Movement & aim", "Find gap assist, auto jump and aim settings.", FontIcon::GEAR,
 			"assists aimbot aiming hook angle marker center opening gap passage trou visée visee saut automatique mouvement aide", EMeowPage::ASSISTS},
-		{"Menu appearance", "Change the background, motion and accent.", FontIcon::IMAGE,
-			"theme animation input display palette color interface menu couleur fond écran ecran touches", EMeowPage::PROFILES},
+		{"Player title", "Add animated text above your tee. Press Y at home.", FontIcon::STAR,
+			"badge label nameplate tag head gradient rainbow trans flag pride custom colors title text titre texte tête tete pseudo couleur animé anime drapeau", EMeowPage::TITLE},
 		{"Keyboard shortcuts", "Rebind gap assist or the quick settings wheel.", FontIcon::KEYBOARD,
 			"controls binds keybinds keys mouse input raccourcis touches clavier souris commandes roue", EMeowPage::GUIDE, SETTINGS_CONTROLS},
 		{"Screen & graphics", "Adjust resolution, fullscreen and frame rate.", FontIcon::VIDEO,

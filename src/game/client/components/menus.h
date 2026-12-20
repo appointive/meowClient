@@ -615,6 +615,7 @@ protected:
 	void LoadMeowProfile(int Slot);
 	void RenderSettingsMeow(CUIRect MainView);
 	void RenderMeowStudio(CUIRect MainView);
+	void RenderMeowTitle(CUIRect MainView);
 	void RenderMeowGuide(CUIRect MainView);
 	CLineInputBuffered<96> m_MeowSearch;
 	bool m_FocusMeowSearch = false;
@@ -625,7 +626,8 @@ protected:
 		ASSISTS,
 		ESP,
 		MINIMAP,
-		GUIDE
+		GUIDE,
+		TITLE
 	};
 	EMeowPage m_MeowPage = EMeowPage::PROFILES;
 	void RenderMeowWelcome(CUIRect Screen);

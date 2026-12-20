@@ -2734,6 +2734,7 @@ if(CLIENT)
     components/menus_settings_meow.cpp
     components/menus_settings_meow.h
     components/menus_settings_meow_studio.cpp
+    components/menus_settings_meow_title.cpp
     components/menus_settings_player.cpp
     components/menus_settings_sound.cpp
     components/menus_settings_tee.cpp

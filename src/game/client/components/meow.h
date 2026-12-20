@@ -7,6 +7,7 @@
 #include <engine/shared/config.h>
 
 class IGraphics;
+class ITextRender;
 
 namespace Meow
 {
@@ -51,7 +52,10 @@ namespace Meow
 		return g_Config.m_MeowTrailStyle == 1 && g_Config.m_MeowTrailPalette == 0 ? 1 : g_Config.m_MeowTrailPalette;
 	}
 
-	// All drawing functions take part in an untextured quad batch.
+	inline constexpr int MAX_TITLE_CHARS = 24;
+	void DrawTitle(IGraphics *pG, ITextRender *pText, const char *pTitle, vec2 BottomCenter, float MaxWidth, float Time);
+
+	// The following drawing functions take part in an untextured quad batch.
 	void Star(IGraphics *pG, vec2 Pos, float Radius, float Angle, ColorRGBA Color, int Points = 5);
 	void Heart(IGraphics *pG, vec2 Pos, float Radius, ColorRGBA Color);
 	void Buddy(IGraphics *pG, vec2 Pos, float Radius, float Time, int Side);

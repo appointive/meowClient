@@ -298,19 +298,29 @@ void CMenusStart::RenderStartMenu(CUIRect MainView)
 	if(Action(s_Settings, {Left, 464, Width, 41}, FontIcon::GEAR, Localize("Settings"), "S") || CheckHotKey(KEY_S))
 		NewPage = CMenus::PAGE_SETTINGS;
 
-	static CButtonContainer s_Guide;
-	const CUIRect Guide{Left, 512, Width, 30};
-	const bool GuideHot = Ui()->HotItem() == &s_Guide;
-	if(GuideHot || !g_Config.m_MeowTheme)
-		Guide.Draw(Ink, IGraphics::CORNER_ALL, 7);
-	Icon({Left, Guide.y, 48, Guide.h}, FontIcon::MAGNIFYING_GLASS, 13, GuideHot ? Accent : Muted);
-	Label({Left + 48, Guide.y, Width - 90, Guide.h}, "Quick guide", 14, GuideHot ? White : Muted);
-	const CUIRect GuideKey{Left + Width - 34, Guide.y + 5, 21, 20};
-	GuideKey.Draw(White.WithAlpha(0.12f), IGraphics::CORNER_ALL, 4);
-	Label(GuideKey, "K", 11, White, TEXTALIGN_MC);
-	Ui()->DoToolTip(&s_Guide, &Guide, "Search for a setting and jump to its menu.");
-	if(Ui()->DoButtonLogic(&s_Guide, 0, &Guide, BUTTONFLAG_LEFT) || CheckHotKey(KEY_K))
+	static CButtonContainer s_Guide, s_Title;
+	auto MenuLink = [&](CButtonContainer &Id, CUIRect Area, const char *pIcon, const char *pText, const char *pKey, const char *pHelp) {
+		const bool Hot = Ui()->HotItem() == &Id;
+		Area.Draw(Hot ? Ink : Ink.WithAlpha(0.76f), IGraphics::CORNER_ALL, 7);
+		CUIRect Symbol, Text, Key;
+		Area.VMargin(7, &Text);
+		Text.VSplitLeft(20, &Symbol, &Text);
+		Text.VSplitRight(19, &Text, &Key);
+		Key.HMargin(5, &Key);
+		Icon(Symbol, pIcon, 12, Hot ? Accent : Muted);
+		Label(Text, pText, 13, Hot ? White : Muted, TEXTALIGN_MC);
+		Key.Draw(White.WithAlpha(0.12f), IGraphics::CORNER_ALL, 4);
+		Label(Key, pKey, 11, White, TEXTALIGN_MC);
+		Ui()->DoToolTip(&Id, &Area, pHelp);
+		return Ui()->DoButtonLogic(&Id, 0, &Area, BUTTONFLAG_LEFT);
+	};
+	CUIRect Guide, Title;
+	CUIRect{Left, 512, Width, 30}.VSplitLeft(Width * 0.56f, &Guide, &Title);
+	Title.VSplitLeft(5, nullptr, &Title);
+	if(MenuLink(s_Guide, Guide, FontIcon::MAGNIFYING_GLASS, "Quick guide", "K", "Search for a setting and jump to its menu.") || CheckHotKey(KEY_K))
 		Console()->ExecuteLine("meow_settings 5", IConsole::CLIENT_ID_UNSPECIFIED);
+	if(MenuLink(s_Title, Title, FontIcon::STAR, "Title", "Y", "Write a title and animate its colors above your tee.") || CheckHotKey(KEY_Y))
+		Console()->ExecuteLine("meow_settings 6", IConsole::CLIENT_ID_UNSPECIFIED);
 
 	static CButtonContainer s_News, s_Tutorial, s_Learn, s_Website, s_Discord, s_Console;
 	float X = Left;

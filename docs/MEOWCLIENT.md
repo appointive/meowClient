@@ -15,6 +15,7 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 | M or click your nickname | Manage profiles, appearance and Discord |
 | A or click Arcade | Play Starfall |
 | B or click Trails | Choose trail colors and open Trails & effects |
+| Y or click Title | Create a title above your tee |
 | C or click Assists | Manage assists and find your gap assist key |
 | V or click ESP | Configure the player overlay and reach guides |
 | G or click Minimap | Choose map position, size, zoom and layers |
@@ -31,6 +32,14 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 ## Finding a setting
 
 Press **K** at home or **Ctrl+F** in any MeowClient settings tab to open **Quick guide**. Start typing, then click a topic or press **Enter** to open the first result. Try **rainbow**, **hook**, **zoom**, or French keywords such as **traînée**, **portée** and **carte**. Clear the search to see all topics again.
+
+## Player title
+
+Press **Y** at home or open **Settings → MeowClient → Title**. Type up to 24 characters or click a suggestion to use it. The preview shows a sample until you choose a title. **Show title** hides or restores your text. **Badge** adds a dark background with a strip of the palette's original colors.
+
+Select **Trans flag**, **Pride flag**, **Rainbow** or another palette. For a custom gradient, click the two color squares under the palettes. Use **Still** for a fixed gradient, **Flow** to move colors across the letters, or **Cycle** to change the whole title together. Adjust **Speed** and **Text size** while watching the preview.
+
+Your title appears only on your screen, even if your own nameplate is hidden. It is shared across your local profiles and does not change your name, clan or trail. The console shortcut is `meow_settings 6`.
 
 ## Weapons and pointer
 

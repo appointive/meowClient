@@ -681,6 +681,10 @@ def meow_profiles(test_env):
 	for setting in effects:
 		client.command(setting)
 	client.command("meow_arcade")
+	client.command("meow_settings 6")
+	title_settings = ['meow_title "Étoile du soir"', "meow_title_palette 3", "meow_title_motion 2", "meow_title_speed 160", "meow_title_badge 0", "meow_title_size 22", "meow_title_show 0"]
+	for setting in title_settings:
+		client.command(setting)
 	client.command("meow_settings 5")
 	client.command("meow_settings 1")
 	client.command("meow_settings 2")
@@ -726,7 +730,7 @@ def meow_profiles(test_env):
 	assert 'cl_asset_game "default"' in first and 'cl_asset_game "default"' in second
 	assert 'meow_ghost_cursor 0' in first and 'meow_ghost_cursor 0' in second
 	assert 'bind g "zoom+"' in second
-	for setting in effects:
+	for setting in effects + title_settings:
 		assert setting in first and setting in second
 	for assist in assists:
 		assert assist not in first and assist not in second

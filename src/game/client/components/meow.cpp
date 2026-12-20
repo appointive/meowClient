@@ -1,6 +1,9 @@
 #include "meow.h"
 
+#include <base/str.h>
+
 #include <engine/graphics.h>
+#include <engine/textrender.h>
 
 #include <algorithm>
 #include <cmath>
@@ -24,6 +27,76 @@ namespace
 	{
 		return color_cast<ColorRGBA>(ColorHSLA(Hue - std::floor(Hue), 0.96f, 0.69f, Alpha));
 	}
+}
+
+void Meow::DrawTitle(IGraphics *pG, ITextRender *pText, const char *pTitle, vec2 BottomCenter, float MaxWidth, float Time)
+{
+	char aText[sizeof(g_Config.m_MeowTitle)];
+	str_utf8_truncate(aText, sizeof(aText), str_utf8_skip_whitespaces(pTitle), MAX_TITLE_CHARS);
+	str_sanitize_cc(aText);
+	str_utf8_trim_right(aText);
+	if(!aText[0])
+		return;
+
+	const auto &Palette = TRAIL_PALETTES[g_Config.m_MeowTitlePalette];
+	const ColorRGBA aCustom[] = {color_cast<ColorRGBA>(ColorHSLA(g_Config.m_MeowTitleStart)), color_cast<ColorRGBA>(ColorHSLA(g_Config.m_MeowTitleEnd))};
+	const int Count = Palette.m_Count ? Palette.m_Count : 2;
+	auto Stripe = [&](int i) { return Palette.m_Count ? Palette.Color(i) : aCustom[i % 2]; };
+	const int Motion = g_Config.m_MeowTitleMotion;
+	const float Phase = Motion == 0 ? 0.0f : std::fmod(Time * g_Config.m_MeowTitleSpeed / 500.0f, 1.0f);
+	const int Chars = (int)str_utf8_offset_bytes_to_chars(aText, str_length(aText));
+	CTextCursor Cursor;
+	Cursor.m_vColorSplits.reserve(Chars);
+	for(int i = 0, Byte = 0; i < Chars; ++i, Byte = str_utf8_forward(aText, Byte))
+	{
+		const float Across = Chars == 1 || Motion == 2 ? 0.0f : (float)i / (Motion == 1 ? Chars : Chars - 1);
+		const float Position = Phase * Count + Across * (Motion == 1 ? Count : Count - 1);
+		const int Band = (int)Position;
+		const float Blend = Position - Band;
+		const ColorRGBA A = Stripe(Band);
+		const ColorRGBA B = Stripe(Band + 1);
+		ColorRGBA Color(mix(A.r, B.r, Blend), mix(A.g, B.g, Blend), mix(A.b, B.b, Blend));
+		// Keep dark flag bands legible against the badge. The strip uses the exact colors.
+		const float Brightness = 0.25f * Color.r + 0.6f * Color.g + 0.15f * Color.b;
+		const float Lift = Brightness < 0.57f ? (0.57f - Brightness) / (1.0f - Brightness) : 0.0f;
+		Color = ColorRGBA(mix(Color.r, 1.0f, Lift), mix(Color.g, 1.0f, Lift), mix(Color.b, 1.0f, Lift));
+		// Text color splits use UTF-8 byte offsets, one per rendered character.
+		Cursor.m_vColorSplits.emplace_back(Byte, 1, Color);
+	}
+
+	const unsigned OldFlags = pText->GetRenderFlags();
+	pText->SetRenderFlags(TEXT_RENDER_FLAG_NO_PIXEL_ALIGNMENT | TEXT_RENDER_FLAG_NO_FIRST_CHARACTER_X_BEARING | TEXT_RENDER_FLAG_NO_LAST_CHARACTER_ADVANCE);
+	float Size = g_Config.m_MeowTitleSize;
+	float Width = pText->TextWidth(Size, aText);
+	if(Width > MaxWidth)
+	{
+		Size *= MaxWidth / Width;
+		Width = pText->TextWidth(Size, aText);
+	}
+	const float X = BottomCenter.x - Width / 2;
+	const float Y = BottomCenter.y - Size - 7;
+	if(g_Config.m_MeowTitleBadge)
+	{
+		pG->DrawRect(X - 9, Y - 4, Width + 18, Size + 11, ColorRGBA(0.03f, 0.04f, 0.10f, 0.88f), IGraphics::CORNER_ALL, 7);
+		const float BandWidth = (Width + 2.0f) / Count;
+		pG->TextureClear();
+		pG->QuadsBegin();
+		for(int i = 0; i < Count; ++i)
+		{
+			pG->SetColor(Stripe(i));
+			IGraphics::CQuadItem Band(X - 1 + i * BandWidth, BottomCenter.y - 4, BandWidth, 2);
+			pG->QuadsDrawTL(&Band, 1);
+		}
+		pG->QuadsEnd();
+	}
+	const ColorRGBA OldOutline = pText->GetTextOutlineColor();
+	pText->TextOutlineColor(0, 0, 0, 0.8f);
+	Cursor.SetPosition(vec2(X, Y));
+	Cursor.m_FontSize = Size;
+	Cursor.m_Flags = TEXTFLAG_RENDER | TEXTFLAG_DISALLOW_NEWLINE;
+	pText->TextEx(&Cursor, aText);
+	pText->TextOutlineColor(OldOutline);
+	pText->SetRenderFlags(OldFlags);
 }
 
 void Meow::Star(IGraphics *pG, vec2 Pos, float Radius, float Angle, ColorRGBA Color, int Points)
