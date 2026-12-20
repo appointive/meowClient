@@ -31,11 +31,15 @@ namespace
 	{
 		IGraphics *m_pG;
 		float m_Opacity;
+		vec2 m_Focus;
+		float m_Clearance;
 
 	public:
-		explicit COverlay(IGraphics *pG) :
+		explicit COverlay(IGraphics *pG, vec2 Focus = vec2(0, 0), float Clearance = 0) :
 			m_pG(pG),
-			m_Opacity(g_Config.m_MeowEspOpacity / 100.0f)
+			m_Opacity(g_Config.m_MeowEspOpacity / 100.0f),
+			m_Focus(Focus),
+			m_Clearance(Clearance)
 		{
 			pG->TextureClear();
 			pG->QuadsBegin();
@@ -64,41 +68,109 @@ namespace
 			Quad(From - N, From + N, To - N, To + N, Color);
 		}
 
-		void Ring(vec2 Center, float Radius, float Width, ColorRGBA Color, bool Dashed = false)
+		bool CoversTarget(vec2 P) const
+		{
+			return m_Clearance > 0 && distance(P, m_Focus) < m_Clearance;
+		}
+
+		// Interrupt the guides at the selected tee so its face stays visible.
+		void Guide(vec2 A, vec2 B, float Width, ColorRGBA Color)
+		{
+			vec2 Nearest;
+			if(m_Clearance > 0 && closest_point_on_line(A, B, m_Focus, Nearest) && CoversTarget(Nearest))
+			{
+				const vec2 D = normalize(B - A);
+				if(distance(A, Nearest) > m_Clearance)
+					Line(A, Nearest - D * m_Clearance, Width, Color);
+				if(distance(B, Nearest) > m_Clearance)
+					Line(Nearest + D * m_Clearance, B, Width, Color);
+			}
+			else
+				Line(A, B, Width, Color);
+		}
+
+		void Impact(vec2 At)
+		{
+			for(int i = 0; i < 4; ++i)
+			{
+				const vec2 A = At + direction(i * pi / 2) * 6;
+				const vec2 B = At + direction((i + 1) * pi / 2) * 6;
+				Line(A, B, 3.6f, INK);
+				Line(A, B, 1.7f, WHITE);
+			}
+			Dot(At, 2, SKY);
+		}
+
+		void Arc(vec2 Center, float Radius, float Width, ColorRGBA Color, float Start = 0, float Span = 2 * pi)
 		{
 			if(Radius < Width)
 				return;
-			const int Segments = std::clamp((int)(Radius * 1.4f), 48, 240);
-			vec2 A(1, 0);
+			const int Segments = std::clamp((int)(Radius * Span * 0.21f), 12, 240);
+			vec2 A = direction(Start);
 			for(int i = 1; i <= Segments; ++i)
 			{
-				const vec2 B = direction(2 * pi * i / Segments);
-				if(!Dashed || i % 4 != 0)
-					Quad(Center + A * (Radius - Width), Center + A * Radius, Center + B * (Radius - Width), Center + B * Radius, Color);
+				const vec2 B = direction(Start + Span * i / Segments);
+				Quad(Center + A * (Radius - Width), Center + A * Radius, Center + B * (Radius - Width), Center + B * Radius, Color);
 				A = B;
 			}
 		}
 
-		void Frame(vec2 At, float Size, ColorRGBA Color)
+		void Tracer(vec2 From, vec2 To, float Gap, ColorRGBA Color, bool Locked = false)
 		{
+			if(distance(From, To) <= Gap * 2)
+				return;
+			const vec2 D = normalize(To - From);
+			const vec2 N = vec2(-D.y, D.x) * (Locked ? 0.95f : 0.65f);
+			const vec2 A = From + D * Gap;
+			const vec2 B = To - D * Gap;
+			const auto Low = Color.WithAlpha(0.08f * m_Opacity);
+			const auto High = Color.WithAlpha((Locked ? 0.95f : 0.65f) * m_Opacity);
+			m_pG->SetColor4(Low, Low, High, High);
+			IGraphics::CFreeformItem Item(A - N, A + N, B - N, B + N);
+			m_pG->QuadsDrawFreeform(&Item, 1);
+		}
+
+		void Frame(vec2 At, float Size, ColorRGBA Color, bool Locked = false)
+		{
+			const float Arm = std::min(Size * 0.52f, 13.0f);
+			const float Cut = Arm * 0.35f;
 			for(int X : {-1, 1})
 				for(int Y : {-1, 1})
 				{
 					const vec2 Corner = At + vec2(X, Y) * Size;
-					const vec2 H = Corner - vec2(X * Size * 0.56f, 0);
-					const vec2 V = Corner - vec2(0, Y * Size * 0.56f);
-					Line(Corner, H, 3.2f, INK.WithAlpha(0.72f));
-					Line(Corner, V, 3.2f, INK.WithAlpha(0.72f));
-					Line(Corner, H, 1.7f, Color);
-					Line(Corner, V, 1.7f, Color);
+					const vec2 H = Corner - vec2(X * Cut, 0);
+					const vec2 V = Corner - vec2(0, Y * Cut);
+					for(bool Shadow : {true, false})
+					{
+						const ColorRGBA Tint = Shadow ? INK.WithAlpha(0.76f) : Color;
+						const float Width = (Locked ? 2.2f : 1.6f) + (Shadow ? 1.6f : 0);
+						Line(Corner - vec2(X * Arm, 0), H, Width, Tint);
+						Line(H, V, Width, Tint);
+						Line(V, Corner - vec2(0, Y * Arm), Width, Tint);
+					}
+				}
+			if(Locked)
+				for(float X : {-1.0f, 1.0f})
+				{
+					const vec2 P = At + vec2(X * (Size + 3), 0);
+					Quad(P, P + vec2(5 * X, -4), P, P + vec2(5 * X, 4), WHITE);
 				}
 		}
 
 		void Arrow(vec2 At, vec2 D, ColorRGBA Color)
 		{
 			const vec2 N(-D.y, D.x);
-			Dot(At, 10.0f, INK.WithAlpha(0.84f));
-			Quad(At + D * 7, At - D * 5 + N * 5, At - D * 5 - N * 5, At - D * 2, Color);
+			Dot(At, 11, INK.WithAlpha(0.86f));
+			Arc(At, 11.5f, 1.6f, Color, angle(D) - 1.15f, 2.3f);
+			Line(At - D * 3 + N * 5, At + D * 3, 2.3f, Color);
+			Line(At - D * 3 - N * 5, At + D * 3, 2.3f, Color);
+		}
+
+		void Reticle(vec2 At, ColorRGBA Color)
+		{
+			Dot(At, 5.5f, INK.WithAlpha(0.82f));
+			Arc(At, 5.5f, 1.5f, Color);
+			Dot(At, 1.6f, WHITE);
 		}
 
 		void Cone(vec2 Center, vec2 Aim, float Radius)
@@ -107,34 +179,46 @@ namespace
 			const float Start = angle(Aim) - Half;
 			vec2 Prev = Center + direction(Start) * Radius;
 			const ColorRGBA Accent = Meow::Accent();
-			Line(Center, Prev, 1, Accent.WithAlpha(0.64f));
+			Line(Center, Prev, 1, Accent.WithAlpha(0.35f));
 			for(int i = 1; i <= 80; ++i)
 			{
 				const vec2 Next = Center + direction(Start + (2 * Half * i / 80)) * Radius;
-				Quad(Center, Center, Prev, Next, Accent.WithAlpha(0.10f));
-				Line(Prev, Next, 1.2f, Accent.WithAlpha(0.72f));
+				Quad(Center, Center, Prev, Next, Accent.WithAlpha(0.045f));
+				Line(Prev, Next, 1.2f, Accent.WithAlpha(0.50f));
 				Prev = Next;
 			}
-			Line(Center, Prev, 1, Accent.WithAlpha(0.64f));
+			Line(Center, Prev, 1, Accent.WithAlpha(0.35f));
 		}
 
 		void Hook(vec2 Origin, float Range, vec2 End, bool Blocked)
 		{
-			Ring(Origin, Range, 2.7f, INK.WithAlpha(0.55f), true);
-			Ring(Origin, Range, 1.5f, MINT.WithAlpha(0.9f), true);
+			const vec2 Aim = normalize(End - Origin);
 			const auto Color = Blocked ? GOLD : MINT;
-			Line(Origin, End, 2.8f, INK.WithAlpha(0.52f));
-			Line(Origin, End, 1.4f, Color);
-			Dot(End, 4, INK);
-			Dot(End, 2.6f, Color);
+			Arc(Origin, Range, 1.8f, INK.WithAlpha(0.40f));
+			Arc(Origin, Range, 1.1f, MINT.WithAlpha(0.44f));
+			Arc(Origin, Range, 2.0f, Color, angle(Aim) - 0.22f, 0.44f);
+			for(int i = 0; i < 32; ++i)
+			{
+				const vec2 D = direction(pi * i / 16);
+				const bool Major = i % 4 == 0;
+				Line(Origin + D * (Range - (Major ? 6 : 3)), Origin + D * Range, Major ? 1.6f : 1.0f, MINT.WithAlpha(Major ? 0.90f : 0.48f));
+			}
+			if(distance(Origin, End) > 20)
+			{
+				const vec2 Start = Origin + Aim * 15;
+				Guide(Start, End, 2.6f, INK.WithAlpha(0.47f));
+				Guide(Start, End, 1.2f, Color.WithAlpha(0.86f));
+			}
+			Reticle(End, Color);
 		}
 
 		void Hammer(vec2 Center, float Radius, bool Contact)
 		{
 			const ColorRGBA Color = Contact ? MINT : GOLD;
-			Dot(Center, Radius, Color.WithAlpha(Contact ? 0.28f : 0.13f));
-			Ring(Center, Radius, 2.8f, INK.WithAlpha(0.68f));
-			Ring(Center, Radius, 1.6f, Color);
+			if(Contact)
+				Dot(Center, Radius, Color.WithAlpha(0.15f));
+			Arc(Center, Radius, 2.4f, INK.WithAlpha(0.42f));
+			Arc(Center, Radius, 1.3f, Color.WithAlpha(Contact ? 1.0f : 0.70f));
 		}
 	};
 
@@ -159,85 +243,119 @@ namespace
 			const float Reach = std::clamp<float>(Tune.m_LaserReach, 0, 8192);
 			pCollision->IntersectLineTeleWeapon(World, World + Aim * Reach, &Hit, nullptr, &Tele);
 			const vec2 End = Screen + (Hit - World) * Scale;
-			Draw.Line(Screen, End, 2.0f, SKY);
-			Draw.Ring(End, 5, 1.5f, SKY);
+			Draw.Guide(Screen, End, 1.5f, SKY);
+			Draw.Reticle(End, SKY);
 			return;
 		}
-		if(Weapon != WEAPON_GUN && Weapon != WEAPON_GRENADE && Weapon != WEAPON_SHOTGUN)
+		const auto Path = Meow::ProjectilePath(Weapon, Tune, Vanilla);
+		if(!Path || Path->m_Speed <= 0)
 			return;
 
-		const bool Grenade = Weapon == WEAPON_GRENADE;
-		const bool Shotgun = Weapon == WEAPON_SHOTGUN;
-		const float Speed = Grenade ? Tune.m_GrenadeSpeed : Shotgun ? Tune.m_ShotgunSpeed :
-									      Tune.m_GunSpeed;
-		const float Curvature = Grenade ? Tune.m_GrenadeCurvature : Shotgun ? Tune.m_ShotgunCurvature :
-										      Tune.m_GunCurvature;
-		const float Lifetime = Grenade ? Tune.m_GrenadeLifetime : Shotgun ? Tune.m_ShotgunLifetime :
-										    Tune.m_GunLifetime;
-		const vec2 Start = World + Aim * Meow::HAMMER_OFFSET;
-		vec2 Prev = Start;
-		const int Steps = std::clamp((int)(Lifetime * SERVER_TICK_SPEED), 0, SERVER_TICK_SPEED * 5);
-		for(int i = 1; i <= Steps; ++i)
-		{
-			const vec2 Next = CalcPos(Start, Aim, Curvature, Speed, (float)i / SERVER_TICK_SPEED);
-			if(distance(Prev, Next) > 1024 || distance(Start, Next) > 8192)
-				break;
+		Path->Trace(World, Aim, Path->m_Lifetime, [&](vec2 Prev, vec2 Next, int Step) {
 			vec2 Hit;
-			const bool Blocked = pCollision->IntersectLine(Prev, Next, &Hit, nullptr) != 0;
+			int Tele = 0;
+			const bool Blocked = pCollision->IntersectLineTeleWeapon(Prev, Next, &Hit, nullptr, &Tele) != 0;
 			const vec2 At = Screen + (Hit - World) * Scale;
-			Draw.Dot(At, 2.5f, INK.WithAlpha(0.75f));
-			Draw.Dot(At, 1.6f, SKY);
-			if(Blocked || i == Steps)
+			if(Blocked || Step == Path->Steps())
+				Draw.Reticle(At, SKY);
+			else if(!Draw.CoversTarget(At))
 			{
-				Draw.Ring(At, 5, 1.7f, SKY);
-				break;
+				Draw.Dot(At, 2.2f, INK.WithAlpha(0.5f));
+				Draw.Dot(At, 1.4f, SKY);
 			}
-			Prev = Next;
+			return !Blocked;
+		});
+	}
+
+	void Label(IGraphics *pG, ITextRender *pText, Meow::CLabelLayout &Layout, vec2 Anchor, ColorRGBA Color, const char *pValue, const char *pStatus = "", float Fraction = -1)
+	{
+		const float Alpha = g_Config.m_MeowEspOpacity / 100.0f;
+		const float StatusWidth = *pStatus ? pText->TextWidth(9.0f, pStatus) + 6 : 0;
+		const auto Rect = Layout.Place(Anchor, pText->TextWidth(10.5f, pValue) + StatusWidth + 22, Fraction >= 0 ? 21 : 18);
+		if(!Rect)
+			return;
+		const auto &[X, Y, W, H] = *Rect;
+		pG->DrawRect(X, Y, W, H, INK.WithAlpha(0.93f * Alpha), IGraphics::CORNER_ALL, 6);
+		pG->DrawRect(X + 5, Y + 6.5f, 5, 5, Color.WithAlpha(Alpha), IGraphics::CORNER_ALL, 2.5f);
+		if(Fraction >= 0)
+		{
+			pG->DrawRect(X + 6, Y + H - 4, W - 12, 1.6f, WHITE.WithAlpha(0.18f * Alpha), IGraphics::CORNER_ALL, 0.8f);
+			pG->DrawRect(X + 6, Y + H - 4, (W - 12) * std::clamp(Fraction, 0.0f, 1.0f), 1.6f, Color.WithAlpha(Alpha), IGraphics::CORNER_ALL, 0.8f);
 		}
+		if(*pStatus)
+		{
+			pText->TextColor(Color.WithAlpha(Alpha));
+			pText->Text(X + 14, Y + 4.5f, 9.0f, pStatus);
+		}
+		pText->TextColor(WHITE.WithAlpha(Alpha));
+		pText->Text(X + 14 + StatusWidth, Y + 3.5f, 10.5f, pValue);
+		pText->TextColor(pText->DefaultTextColor());
 	}
 }
 
-void Meow::DrawEspPreview(IGraphics *pG, const CUIRect &Area, vec2 Aim)
+void Meow::DrawEspPreview(IGraphics *pG, ITextRender *pText, const CUIRect &Area, vec2 Aim)
 {
 	const vec2 Center = Area.Center();
-	const float R = std::min(Area.h * 0.39f, Area.w * 0.25f);
-	const vec2 A = Center + vec2(0.75f, -0.37f) * R;
+	const float R = std::min(Area.h * 0.37f, Area.w * 0.24f);
+	const vec2 A = Center + vec2(0.65f, -0.52f) * R;
 	const vec2 B = Center + vec2(-1.32f, 0.54f) * R;
-	COverlay Draw(pG);
-	for(float X = Center.x - 12 * 20; X < Area.x + Area.w; X += 20)
-		Draw.Line(vec2(X, Area.y), vec2(X, Area.y + Area.h), 0.75f, WHITE.WithAlpha(0.075f));
-	for(float Y = Center.y - 6 * 20; Y < Area.y + Area.h; Y += 20)
-		Draw.Line(vec2(Area.x, Y), vec2(Area.x + Area.w, Y), 0.75f, WHITE.WithAlpha(0.075f));
-	if(g_Config.m_MeowEspCone)
-		Draw.Cone(Center, Aim, R * 1.2f);
+	{
+		COverlay Draw(pG);
+		for(float X = Center.x - 12 * 20; X < Area.x + Area.w; X += 20)
+			Draw.Line(vec2(X, Area.y), vec2(X, Area.y + Area.h), 0.75f, WHITE.WithAlpha(0.05f));
+		for(float Y = Center.y - 6 * 20; Y < Area.y + Area.h; Y += 20)
+			Draw.Line(vec2(Area.x, Y), vec2(Area.x + Area.w, Y), 0.75f, WHITE.WithAlpha(0.05f));
+		if(g_Config.m_MeowEspCone)
+			Draw.Cone(Center, Aim, R * 1.2f);
+		if(g_Config.m_MeowEspHook)
+			Draw.Hook(Center, R, Center + Aim * R, false);
+		if(g_Config.m_MeowEspHammer)
+			Draw.Hammer(Center + Aim * 10, 20, false);
+		if(g_Config.m_MeowEspWeapon)
+		{
+			for(int i = 2; i < 13; ++i)
+				Draw.Dot(Center + Aim * (i * 11.0f) + vec2(0, i * i * 0.38f), 1.6f, SKY);
+			Draw.Reticle(Center + Aim * 143 + vec2(0, 64.22f), SKY);
+		}
+		if(g_Config.m_MeowEspTracers)
+		{
+			Draw.Tracer(Center, A, 16, MINT);
+			Draw.Tracer(Center, B, 16, ROSE);
+		}
+		if(g_Config.m_MeowEspBoxes)
+		{
+			Draw.Frame(A, 15, MINT);
+			Draw.Frame(B, 15, ROSE);
+		}
+		for(vec2 P : {A, B})
+		{
+			const ColorRGBA Tint = P == A ? MINT : ROSE;
+			for(float X : {-5.0f, 5.0f})
+			{
+				Draw.Dot(P + vec2(X, 7), 5, INK);
+				Draw.Dot(P + vec2(X, 7), 3.5f, Tint);
+			}
+			Draw.Dot(P, 11, INK);
+			Draw.Dot(P, 9.5f, Tint);
+			const vec2 Look = normalize(Center - P);
+			for(float X : {-2.6f, 2.6f})
+			{
+				const vec2 Eye = P + vec2(X, -2) + Look * 3;
+				Draw.Dot(Eye, 3.3f, WHITE);
+				Draw.Dot(Eye + Look, 1.5f, INK);
+			}
+		}
+		if(g_Config.m_MeowEspArrows)
+			Draw.Arrow(vec2(Area.x + Area.w - 19, Center.y - 12), vec2(1, 0), ROSE);
+	}
+	CLabelLayout Layout(Area);
+	if(g_Config.m_MeowEspTags)
+	{
+		Label(pG, pText, Layout, A - vec2(0, 39), MINT, "9.9 tiles");
+		Label(pG, pText, Layout, B + vec2(0, 19), ROSE, "16.9 tiles");
+	}
 	if(g_Config.m_MeowEspHook)
-		Draw.Hook(Center, R, Center + Aim * R, false);
-	if(g_Config.m_MeowEspHammer)
-		Draw.Hammer(Center + Aim * 10, 20, false);
-	if(g_Config.m_MeowEspWeapon)
-		for(int i = 1; i < 13; ++i)
-			Draw.Dot(Center + Aim * (i * 11.0f) + vec2(0, i * i * 0.38f), 1.8f, SKY);
-	if(g_Config.m_MeowEspTracers)
-	{
-		Draw.Line(Center, A, 1.6f, MINT.WithAlpha(0.63f));
-		Draw.Line(Center, B, 1.6f, ROSE.WithAlpha(0.63f));
-	}
-	if(g_Config.m_MeowEspBoxes)
-	{
-		Draw.Frame(A, 15, MINT);
-		Draw.Frame(B, 15, ROSE);
-	}
-	for(vec2 P : {A, B})
-	{
-		Draw.Dot(P, 11, INK);
-		Draw.Dot(P, 9.5f, P == A ? MINT : ROSE);
-		Draw.Dot(P + vec2(2, -2), 3, WHITE);
-		Draw.Dot(P + vec2(6, -2), 3, WHITE);
-		Draw.Dot(P + vec2(3, -2), 1.2f, INK);
-		Draw.Dot(P + vec2(7, -2), 1.2f, INK);
-	}
-	if(g_Config.m_MeowEspArrows)
-		Draw.Arrow(vec2(Area.x + Area.w - 19, Center.y - 12), vec2(1, 0), ROSE);
+		Label(pG, pText, Layout, Center + vec2(0, R + 2), MINT, "11.9 tiles", "HOOK", 1);
 }
 
 void CHud::RenderMeowEsp()
@@ -264,7 +382,12 @@ void CHud::RenderMeowEsp()
 	const auto &Controls = GameClient()->m_Controls;
 	const bool Hammer = Esp && g_Config.m_MeowEspHammer && !Local.m_HammerHitDisabled;
 	const float Box = std::max(9.0f, 27.0f * Scale);
-	const float Alpha = g_Config.m_MeowEspOpacity / 100.0f;
+	const int Marked = Esp && g_Config.m_MeowAimMarker ? Controls.MeowTarget() : -1;
+	const vec2 Focus = Marked >= 0 ? Pos + (GameClient()->m_aClients[Marked].m_RenderPos - World) * Scale : Pos;
+	const vec2 Impact = Pos + (Controls.MeowImpact() - World) * Scale;
+	const bool ShowImpact = Marked >= 0 && (g_Config.m_MeowEspWeapon || g_Config.m_MeowEspHook) && distance(Impact, Focus) > Box + 10;
+	const vec2 Size = Meow::MinimapSize();
+	const CUIRect Map{g_Config.m_MeowMapRight ? Screen.w - Size.x - 16 : 16, 104, Size.x, Size.y};
 	std::array<CTee, MAX_CLIENTS> aTees;
 	int Count = 0;
 	bool Contact = false;
@@ -281,7 +404,9 @@ void CHud::RenderMeowEsp()
 		aTees[Count++] = {i, length(Delta), Delta, Pos + Delta * Scale, OtherTeam ? GRAY : ROSE, Frozen, View.Inside(Player.m_RenderPos)};
 	}
 	const int Limit = std::min(Count, g_Config.m_MeowEspLimit);
-	std::partial_sort(aTees.begin(), aTees.begin() + Limit, aTees.begin() + Count, [](const CTee &A, const CTee &B) {
+	std::partial_sort(aTees.begin(), aTees.begin() + Limit, aTees.begin() + Count, [Marked](const CTee &A, const CTee &B) {
+		if((A.m_Id == Marked) != (B.m_Id == Marked))
+			return A.m_Id == Marked;
 		return A.m_Distance == B.m_Distance ? A.m_Id < B.m_Id : A.m_Distance < B.m_Distance;
 	});
 
@@ -289,7 +414,7 @@ void CHud::RenderMeowEsp()
 	float ClearDistance = HookRange;
 	Ui()->MapScreen();
 	{
-		COverlay Draw(Graphics());
+		COverlay Draw(Graphics(), Focus, Marked >= 0 ? Box : 0);
 		if(Esp && g_Config.m_MeowEspCone)
 			Draw.Cone(Pos, Manual, g_Config.m_MeowAimRange * Scale);
 		if(Esp && g_Config.m_MeowEspHook && HookRange >= Meow::HOOK_START)
@@ -302,6 +427,8 @@ void CHud::RenderMeowEsp()
 		}
 		if(Esp && g_Config.m_MeowEspWeapon)
 			DrawWeapon(Draw, Collision(), World, Pos, Aim, Scale, Local.m_RenderCur.m_Weapon, Tune, GameClient()->m_GameInfo.m_PredictVanilla);
+		if(ShowImpact)
+			Draw.Impact(Impact);
 		if(Hammer)
 			Draw.Hammer(Pos + Aim * (Meow::HAMMER_OFFSET * Scale), Meow::HAMMER_RADIUS * Scale, Contact);
 		if(Controls.GapHeld() && Controls.GapWidth())
@@ -338,15 +465,11 @@ void CHud::RenderMeowEsp()
 				continue;
 			if(Tee.m_Onscreen)
 			{
-				if(g_Config.m_MeowEspTracers && Tee.m_Distance * Scale > Box * 2)
-				{
-					const vec2 A = Pos + D * Box;
-					const vec2 B = Tee.m_Pos - D * Box;
-					Draw.Line(A, B, 2.6f, INK.WithAlpha(0.55f));
-					Draw.Line(A, B, 1.4f, Tee.m_Color.WithAlpha(0.85f));
-				}
+				const bool Locked = Tee.m_Id == Marked;
+				if(g_Config.m_MeowEspTracers)
+					Draw.Tracer(Pos, Tee.m_Pos, Box, Locked ? WHITE : Tee.m_Color, Locked);
 				if(g_Config.m_MeowEspBoxes)
-					Draw.Frame(Tee.m_Pos, Box, Tee.m_Color);
+					Draw.Frame(Tee.m_Pos, Box, Tee.m_Color, Locked);
 			}
 			else if(g_Config.m_MeowEspArrows)
 			{
@@ -357,52 +480,61 @@ void CHud::RenderMeowEsp()
 		}
 	}
 
-	auto Tag = [&](vec2 At, const char *pText, ColorRGBA Color, float FontSize) {
-		const float W = TextRender()->TextWidth(FontSize, pText) + 12;
-		const float X = std::clamp(At.x - W * 0.5f, 2.0f, std::max(2.0f, Screen.w - W - 2));
-		const float Y = std::clamp(At.y, 3.0f, Screen.h - FontSize - 9);
-		Graphics()->DrawRect(X, Y, W, FontSize + 6, INK.WithAlpha(0.88f * Alpha), IGraphics::CORNER_ALL, 4);
-		TextRender()->TextColor(Color.WithAlpha(Alpha));
-		TextRender()->Text(X + 6, Y + 3, FontSize, pText);
-	};
-	char aText[160];
-	if(Esp && g_Config.m_MeowEspTags)
+	Meow::CLabelLayout Layout(Screen);
+	// The weapon cursor is drawn without world zoom, after the HUD.
+	const float CursorScale = Scale * GameClient()->m_Camera.m_Zoom;
+	const vec2 CursorPos = Screen.Center() + (Controls.m_aTargetPos[g_Config.m_ClDummy] - Camera) * CursorScale;
+	const float CursorRadius = 23.0f * CursorScale;
+	Layout.Reserve({CursorPos.x - CursorRadius, CursorPos.y - CursorRadius, 2 * CursorRadius, 2 * CursorRadius});
+	if(ShowImpact)
+		Layout.Reserve({Impact.x - 8, Impact.y - 8, 16, 16});
+	if(Minimap)
+		Layout.Reserve(Map);
+	Layout.Reserve({Pos.x - Box, Pos.y - Box, 2 * Box, 2 * Box});
+	if(Esp)
 	{
-		for(int i = Limit - 1; i >= 0; --i)
-		{
-			const auto &Tee = aTees[i];
-			if(!Tee.m_Onscreen)
-				continue;
-			const char *pName = GameClient()->m_aClients[Tee.m_Id].m_aName;
-			str_format(aText, sizeof(aText), "%s%s%.1f tiles%s", g_Config.m_ClNamePlates ? "" : pName, g_Config.m_ClNamePlates ? "" : "  /  ", Tee.m_Distance / 32.0f, Tee.m_Frozen ? "  /  FROZEN" : "");
-			Tag(Tee.m_Pos + vec2(0, Box + 5), aText, Tee.m_Color, 10.5f);
-		}
-	}
-	if(Esp && g_Config.m_MeowEspHook && HookRange >= Meow::HOOK_START)
-	{
-		if(HookBlocked)
-			str_format(aText, sizeof(aText), "HOOK   %.1f / %.1f tiles", ClearDistance / 32.0f, HookRange / 32.0f);
-		else
-			str_format(aText, sizeof(aText), "HOOK   %.1f tiles", HookRange / 32.0f);
-		const float Y = Pos.y + HookRange * Scale;
-		const vec2 Anchor = Y + 25 < Screen.h ? vec2(Pos.x, Y + 4) : vec2(Screen.Center().x, 60);
-		Tag(Anchor, aText, HookBlocked ? GOLD : MINT, 10.5f);
+		for(int i = 0; i < Limit; ++i)
+			if(aTees[i].m_Onscreen)
+				Layout.Reserve({aTees[i].m_Pos.x - Box, aTees[i].m_Pos.y - Box, 2 * Box, 2 * Box});
 	}
 	if(Controls.GapHeld())
 	{
 		const char *pHint = !Controls.GapWidth() ? "No gap nearby" : Controls.GapAligned() ? "Centered" : "Aligning";
 		const float Offset = Controls.GapWidth() && Controls.GapCenter().y >= World.y ? -Box - 27 : Box + 11;
-		Tag(Pos + vec2(0, Offset), pHint, !Controls.GapWidth() ? GRAY : Controls.GapAligned() ? MINT : SKY, 11);
+		Label(Graphics(), TextRender(), Layout, Pos + vec2(0, Offset), !Controls.GapWidth() ? GRAY : Controls.GapAligned() ? MINT : SKY, pHint);
 	}
-	TextRender()->TextColor(TextRender()->DefaultTextColor());
+	char aText[160];
+	if(Esp && g_Config.m_MeowEspTags)
+	{
+		for(int i = 0; i < Limit; ++i)
+		{
+			const auto &Tee = aTees[i];
+			if(!Tee.m_Onscreen)
+				continue;
+			const char *pName = GameClient()->m_aClients[Tee.m_Id].m_aName;
+			str_format(aText, sizeof(aText), "%s%s%.1f tiles", g_Config.m_ClNamePlates ? "" : pName, g_Config.m_ClNamePlates ? "" : "   ", Tee.m_Distance / 32.0f);
+			const bool Locked = Tee.m_Id == Marked;
+			const char *pStatus = Locked ? (Tee.m_Frozen ? "LOCK  FROZEN" : "LOCK") : (Tee.m_Frozen ? "FROZEN" : "");
+			const float Offset = Tee.m_Pos.y + Box + 26 < Screen.h ? Box + 5 : -Box - 23;
+			Label(Graphics(), TextRender(), Layout, Tee.m_Pos + vec2(0, Offset), Tee.m_Color, aText, pStatus);
+		}
+	}
+	if(Esp && g_Config.m_MeowEspHook && HookRange >= Meow::HOOK_START)
+	{
+		if(HookBlocked)
+			str_format(aText, sizeof(aText), "%.1f / %.1f tiles", ClearDistance / 32.0f, HookRange / 32.0f);
+		else
+			str_format(aText, sizeof(aText), "%.1f tiles", HookRange / 32.0f);
+		const float Y = Pos.y + HookRange * Scale;
+		const vec2 Anchor = Y + 27 < Screen.h ? vec2(Pos.x, Y + 4) : vec2(Screen.Center().x, 60);
+		Label(Graphics(), TextRender(), Layout, Anchor, HookBlocked ? GOLD : MINT, aText, "HOOK", ClearDistance / HookRange);
+	}
 	// Composite last so world labels and guide lines cannot bleed through the map.
 	if(Minimap)
 	{
 		std::array<Meow::CMapMarker, MAX_CLIENTS> aMarkers;
 		for(int i = 0; i < Limit; ++i)
 			aMarkers[i] = {aTees[i].m_Delta, aTees[i].m_Color, aTees[i].m_Frozen};
-		const vec2 Size = Meow::MinimapSize();
-		const CUIRect Map{g_Config.m_MeowMapRight ? Screen.w - Size.x - 16 : 16, 104, Size.x, Size.y};
 		Meow::DrawMinimap(Graphics(), Ui(), Map, Collision(), World, Aim, std::span(aMarkers).first(Limit));
 	}
 	Graphics()->MapScreenToSize(m_Width, m_Height);

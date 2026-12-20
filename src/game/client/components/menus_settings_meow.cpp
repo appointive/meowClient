@@ -363,20 +363,12 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		const vec2 Delta = Ui()->MousePos() - Preview.Center();
 		const vec2 Aim = Ui()->MouseHovered(&Preview) && length(Delta) > 1 ? normalize(Delta) : direction(-0.19f);
 		Ui()->ClipEnable(&Preview);
-		Meow::DrawEspPreview(Graphics(), Preview, Aim);
+		Meow::DrawEspPreview(Graphics(), TextRender(), Preview, Aim);
 		CTeeRenderInfo Info;
 		Info.Apply(GameClient()->m_Skins.Find(g_Config.m_ClPlayerSkin));
 		Info.ApplyColors(g_Config.m_ClPlayerUseCustomColor, g_Config.m_ClPlayerColorBody, g_Config.m_ClPlayerColorFeet);
 		Info.m_Size = 36;
 		RenderTools()->RenderTee(CAnimState::GetIdle(), &Info, EMOTE_NORMAL, Aim, Preview.Center() + vec2(0, 3));
-		if(g_Config.m_MeowEspTags)
-		{
-			const float R = std::min(Preview.h * 0.39f, Preview.w * 0.25f);
-			const vec2 A = Preview.Center() + vec2(0.75f, -0.37f) * R;
-			const vec2 B = Preview.Center() + vec2(-1.32f, 0.54f) * R;
-			Style.Text({A.x - 24, A.y - 35, 54, 15}, "9.9 tiles", 11, Soft);
-			Style.Text({B.x - 26, B.y + 17, 58, 15}, "16.9 tiles", 11, Soft);
-		}
 		Ui()->ClipDisable();
 		Style.Text(Row(Left, 20, 12), g_Config.m_MeowEsp ? "ESP is on. Move the cursor here to test your aim." : "Preview only. Turn on the switch above to use ESP.", 12, Soft);
 		Style.Text(Row(Left, 21), "Hook status", 15);
@@ -384,11 +376,11 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		KeyPair("Out of range", Meow::MAP_FAR, "Unavailable", Meow::MAP_DISABLED);
 		Left.HSplitTop(6, nullptr, &Left);
 		Style.Key(Row(Left, 21, 4), "Weapon path", ColorRGBA(0x51d1ff));
-		Style.Text(Row(Left, 22), "The hammer ring turns green on contact.", 12, Soft);
+		Style.Text(Row(Left, 22), "Green hammer ring means you can hit.", 12, Soft);
 
 		Style.Text(Row(Right, 23), "Players", 16);
-		Pair("Player boxes", g_Config.m_MeowEspBoxes, "Distances", g_Config.m_MeowEspTags);
-		Pair("Player lines", g_Config.m_MeowEspTracers, "Edge arrows", g_Config.m_MeowEspArrows);
+		Pair("Player frames", g_Config.m_MeowEspBoxes, "Distances", g_Config.m_MeowEspTags);
+		Pair("Tracers", g_Config.m_MeowEspTracers, "Edge arrows", g_Config.m_MeowEspArrows);
 		Right.HSplitTop(8, nullptr, &Right);
 		Style.Text(Row(Right, 23), "Reach guides", 16);
 		Pair("Hook", g_Config.m_MeowEspHook, "Hammer", g_Config.m_MeowEspHammer);
@@ -418,8 +410,8 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	if(m_MeowPage == EMeowPage::ASSISTS)
 	{
 		Style.Text(Row(Left, 24), "Controls", 17);
-		Style.Toggle(Row(Left, 60), "Aimbot", g_Config.m_MeowAimbot, "Hold fire to aim at a visible tee.");
-		Style.Toggle(Row(Left, 60), "Hook aim", g_Config.m_MeowHookAim, "Hold hook to aim within hook range.");
+		Style.Toggle(Row(Left, 60), "Aimbot", g_Config.m_MeowAimbot, "Hold fire to lead moving targets.");
+		Style.Toggle(Row(Left, 60), "Hook aim", g_Config.m_MeowHookAim, "Hold hook to lead a tee within reach.");
 		Style.Toggle(Row(Left, 60), "Auto jump", g_Config.m_MeowAutoJump, "Hold jump to jump again on landing.");
 		char aKey[64];
 		GameClient()->m_Binds.GetKey("+meow_gap", aKey, sizeof(aKey));
@@ -492,7 +484,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 		Style.Slider(Row(Right, 26), "Aim angle", g_Config.m_MeowAimAngle, 1, 180, "°");
 		Style.Slider(Row(Right, 26, 13), "Aim range", g_Config.m_MeowAimRange, 64, 1200, " units");
 		Style.Toggle(Row(Right, 38), "Target marker", g_Config.m_MeowAimMarker);
-		Style.Text(Row(Right, 21), "Closest to your aim wins. Walls block targeting.", 12, Soft);
+		Style.Text(Row(Right, 21), "Aim follows movement and projectile drop.", 12, Soft);
 		return;
 	}
 

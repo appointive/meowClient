@@ -1082,7 +1082,8 @@ void CPlayers::OnRender()
 	const int LocalClientId = GameClient()->m_Snap.m_LocalClientId;
 	RenderMeowEffects(LocalClientId);
 	const int Target = GameClient()->m_Controls.MeowTarget();
-	if(g_Config.m_MeowAimMarker && Target >= 0 && !GameClient()->m_Snap.m_SpecInfo.m_Active)
+	const bool EspFrame = g_Config.m_ClShowhud && g_Config.m_MeowEsp && g_Config.m_MeowEspBoxes;
+	if(g_Config.m_MeowAimMarker && Target >= 0 && !EspFrame && !GameClient()->m_Snap.m_SpecInfo.m_Active)
 	{
 		const vec2 Pos = GameClient()->m_aClients[Target].m_RenderPos;
 		Graphics()->TextureClear();

@@ -1,6 +1,7 @@
 /* (c) Magnus Auvinen. See licence.txt in the root of the distribution for more information. */
 /* If you are missing that file, acquire a complete release at teeworlds.com.                */
 #include "controls.h"
+#include "meow_aim.h"
 #include "meow_gap.h"
 #include "meow_minimap.h"
 
@@ -75,6 +76,7 @@ void CControls::OnPlayerDeath()
 
 void CControls::DisableMeowAssists()
 {
+	m_MeowTarget = -1;
 	ReleaseGap();
 	g_Config.m_MeowEsp = 0;
 	g_Config.m_MeowMinimap = 0;
@@ -139,8 +141,79 @@ void CControls::ApplyGap(CNetObj_PlayerInput &Input, int LocalId)
 	Input.m_PlayerFlags &= ~PLAYERFLAG_INPUT_MANUAL;
 }
 
+std::optional<Meow::CAimSolution> CControls::FindMeowShot(int TargetId, vec2 Origin, bool Hook, int Weapon, float Range)
+{
+	const int Dummy = g_Config.m_ClDummy;
+	const auto &Tuning = GameClient()->m_aTuning[Dummy];
+	const auto &Player = GameClient()->m_aClients[TargetId];
+
+	// Isolate the simulation from the live world. Tick(false) continues the
+	// last known direction, including acceleration, gravity and wall contact.
+	CCharacterCore Target{};
+	Target.Init(nullptr, Collision());
+	Target.Reset();
+	Target.Read(&Player.m_RenderCur);
+	CCharacter *pPredicted = GameClient()->m_PredictedWorld.GetCharacterById(TargetId);
+	Target.m_Tuning = pPredicted ? pPredicted->Core()->m_Tuning : Tuning;
+	auto Advance = [&] {
+		Target.Tick(false);
+		Target.Move();
+		Target.Quantize();
+		return Target.m_Pos - Origin;
+	};
+	// Only catch up to the local input tick if the client has not done so.
+	if(!Player.m_IsPredicted)
+	{
+		const int Ticks = std::clamp(Client()->PredGameTick(Dummy) - Client()->GameTick(Dummy), 0, SERVER_TICK_SPEED / 4);
+		for(int Tick = 0; Tick < Ticks; ++Tick)
+			Advance();
+	}
+	const vec2 Current = Target.m_Pos - Origin;
+	if(length(Current) > Range)
+		return std::nullopt;
+
+	int Tele = 0;
+	if(Hook)
+	{
+		const auto Hit = Meow::HookIntercept(Current, Tuning.m_HookFireSpeed, Range, Advance);
+		if(!Hit)
+			return std::nullopt;
+		const vec2 Aim = normalize(*Hit);
+		const vec2 Start = Origin + Aim * Meow::HOOK_START;
+		if(Collision()->IntersectLineTeleHook(Start, Origin + Aim * std::max(Meow::HOOK_START, length(*Hit)), nullptr, nullptr, &Tele))
+			return std::nullopt;
+		return Meow::CAimSolution{Aim, Origin + *Hit};
+	}
+
+	if(Collision()->IntersectLine(Origin, Player.m_RenderPos, nullptr, nullptr))
+		return std::nullopt;
+	if(const auto Path = Meow::ProjectilePath(Weapon, Tuning, GameClient()->m_GameInfo.m_PredictVanilla))
+	{
+		const auto Shot = Path->Intercept(Current, Advance);
+		if(!Shot)
+			return std::nullopt;
+		const vec2 Impact = Path->Position(Origin, Shot->m_Direction, Shot->m_Time);
+		if(distance(Impact, Origin) > Range || !Path->Trace(Origin, Shot->m_Direction, Shot->m_Time, [&](vec2 From, vec2 To, int) {
+			   return Collision()->IntersectLineTeleWeapon(From, To, nullptr, nullptr, &Tele) == 0;
+		   }))
+			return std::nullopt;
+		return Meow::CAimSolution{Shot->m_Direction, Impact};
+	}
+
+	const vec2 Aim = normalize(Current);
+	if(Weapon == WEAPON_LASER || Weapon == WEAPON_SHOTGUN)
+	{
+		if(length(Current) > Tuning.m_LaserReach || Collision()->IntersectLineTeleWeapon(Origin, Target.m_Pos, nullptr, nullptr, &Tele))
+			return std::nullopt;
+	}
+	else if((Weapon == WEAPON_HAMMER && !Meow::InHammerArea(Current, Aim)) || Collision()->IntersectLine(Origin, Target.m_Pos, nullptr, nullptr))
+		return std::nullopt;
+	return Meow::CAimSolution{Aim, Target.m_Pos};
+}
+
 void CControls::ApplyMeowAssists(CNetObj_PlayerInput &Input)
 {
+	const int PreviousId = MeowTarget();
 	m_MeowTarget = -1;
 	const int Dummy = g_Config.m_ClDummy;
 	const auto &Snap = GameClient()->m_Snap;
@@ -171,30 +244,33 @@ void CControls::ApplyMeowAssists(CNetObj_PlayerInput &Input)
 	else
 		m_aAutoJump[Dummy] = {};
 
-	const bool Hook = g_Config.m_MeowHookAim && Input.m_Hook;
-	const bool Fire = g_Config.m_MeowAimbot && (Input.m_Fire & 1);
-	if(!Hook && !Fire)
-		return;
 	const auto &Local = GameClient()->m_aClients[LocalId];
 	const auto &Tuning = GameClient()->m_aTuning[Dummy];
-	if(Hook && (!Tuning.m_PlayerHooking || Local.m_HookHitDisabled))
+	const bool Fire = g_Config.m_MeowAimbot && (Input.m_Fire & 1);
+	// A hook already in flight cannot be steered. Let the weapon take over.
+	const bool Hook = g_Config.m_MeowHookAim && Input.m_Hook && Tuning.m_PlayerHooking && !Local.m_HookHitDisabled &&
+			  (!Fire || Local.m_RenderCur.m_HookState == HOOK_IDLE);
+	const int Weapon = Local.m_RenderCur.m_Weapon;
+	if(!Hook && (!Fire || (Weapon == WEAPON_HAMMER && Local.m_HammerHitDisabled) ||
+			    (Weapon == WEAPON_GRENADE && Local.m_GrenadeHitDisabled) ||
+			    (Weapon == WEAPON_SHOTGUN && Local.m_ShotgunHitDisabled) ||
+			    (Weapon == WEAPON_LASER && Local.m_LaserHitDisabled)))
 		return;
-	const vec2 Origin = Local.m_RenderPos;
+
+	const vec2 Origin(Local.m_RenderCur.m_X, Local.m_RenderCur.m_Y);
 	const vec2 Center = GameClient()->m_Camera.m_Center;
 	const CScreenRect View = Graphics()->MapScreenToWorld(Center.x, Center.y, 100, 100, 100, 0, 0, Graphics()->ScreenAspect(), GameClient()->m_Camera.m_Zoom);
 	const float Range = Hook ? std::min<float>(g_Config.m_MeowAimRange, Tuning.m_HookLength) : g_Config.m_MeowAimRange;
-	Meow::CAimSelection Selection(vec2(Input.m_TargetX, Input.m_TargetY), g_Config.m_MeowAimAngle, Range);
+	Meow::CAimSelection Selection(vec2(Input.m_TargetX, Input.m_TargetY), g_Config.m_MeowAimAngle, Range, PreviousId);
 	for(int i = 0; i < MAX_CLIENTS; ++i)
 	{
-		if(i == LocalId || !Snap.m_aCharacters[i].m_Active || !GameClient()->m_aClients[i].m_Active || GameClient()->IsOtherTeam(i))
+		const auto &Player = GameClient()->m_aClients[i];
+		if(i == LocalId || !Snap.m_aCharacters[i].m_Active || !Player.m_Active || GameClient()->IsOtherTeam(i) || !View.Inside(Player.m_RenderPos))
 			continue;
-		const vec2 To = GameClient()->m_aClients[i].m_RenderPos;
-		if(!View.Inside(To))
+		if(Hook && Local.m_RenderCur.m_HookState == HOOK_GRABBED && Local.m_RenderCur.m_HookedPlayer != i)
 			continue;
-		Selection.Consider(i, To - Origin, [&] {
-			int Tele = 0;
-			return Hook ? Collision()->IntersectLineTeleHook(Origin, To, nullptr, nullptr, &Tele) == 0 :
-				Collision()->IntersectLine(Origin, To, nullptr, nullptr) == 0;
+		Selection.ConsiderShot(i, Player.m_RenderPos - Origin, [&] {
+			return FindMeowShot(i, Origin, Hook, Weapon, Range);
 		});
 	}
 	if(Selection.m_Id < 0)
@@ -203,9 +279,10 @@ void CControls::ApplyMeowAssists(CNetObj_PlayerInput &Input)
 	m_MeowTarget = Selection.m_Id;
 	m_MeowDummy = Dummy;
 	m_MeowAimDirection = Selection.m_Direction;
-	const vec2 Delta = GameClient()->m_aClients[m_MeowTarget].m_RenderPos - Origin;
-	Input.m_TargetX = round_to_int(Delta.x);
-	Input.m_TargetY = round_to_int(Delta.y);
+	m_MeowImpact = Selection.m_Impact;
+	// Keep angular precision even at close range when encoding integer input.
+	Input.m_TargetX = round_to_int(Selection.m_Direction.x * 1000);
+	Input.m_TargetY = round_to_int(Selection.m_Direction.y * 1000);
 	// Report automated aiming using the same flags as other automated controls.
 	Input.m_PlayerFlags &= ~PLAYERFLAG_INPUT_MANUAL;
 	Input.m_PlayerFlags |= PLAYERFLAG_INPUT_ABSOLUTE;
@@ -541,6 +618,7 @@ int CControls::SnapInput(int *pData)
 	CNetObj_PlayerInput Output = m_aInputData[g_Config.m_ClDummy];
 	ApplyMeowAssists(Output);
 	const auto &Last = m_aLastData[g_Config.m_ClDummy];
+	Send = Send || (m_MeowTarget >= 0 && (Output.m_TargetX != Last.m_TargetX || Output.m_TargetY != Last.m_TargetY));
 	Send = Send || Output.m_Direction != Last.m_Direction || Output.m_Jump != Last.m_Jump || Output.m_PlayerFlags != PreviousFlags;
 	m_aLastData[g_Config.m_ClDummy] = Output;
 

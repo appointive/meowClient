@@ -93,11 +93,11 @@ Press **V** at home or use **Settings → MeowClient → ESP & Reach**. In the c
 
 The overlay needs the HUD. It uses only live tee positions received from the server. It turns off when you disconnect and remembers your display preferences. Only use it where server rules permit it.
 
-- **Hook** shows the maximum length in tiles. When the path meets a surface or hook teleport, the gold label shows the distance to that point followed by the maximum. Green frames indicate tees within range along a clear direct path. Gold means the path is blocked, pink means outside range and gray means player hooking is unavailable for that tee.
+- **Hook** shows the maximum length in tiles. The bar beneath **HOOK** shows how much of that range is clear. A gold label gives the distance to the first surface or hook teleport followed by the maximum. Green frames indicate tees within range along a clear direct path. Gold means the path is blocked, pink means outside range and gray means player hooking is unavailable for that tee.
 - **Hammer** shows the strike area in front of you. It turns green when a compatible tee's center is inside. The guide works even while another weapon is selected.
-- **Weapon path** uses the current tuning. Gun and grenade dots show the initial flight, up to five seconds. Laser and DDNet shotgun lines end at the first surface. These estimates omit player collisions, bounces and paths beyond teleports.
+- **Weapon path** uses the current tuning. Dots show the initial flight of a gun shot, grenade or the center pellet of a vanilla shotgun for up to five seconds. Laser and DDNet shotgun lines end at the first surface. These estimates omit player collisions, bounces and paths beyond teleports.
 - **Aim cone** displays the angle and range from Assists. It does not activate automatic aiming.
-- **Player limit** sets the number of nearby tees tracked by both ESP and the minimap. **Distances** adds the name when standard name plates are off. One tile is 32 world units.
+- **Player limit** sets the number of nearby tees tracked by both ESP and the minimap. With **Target marker** on, the selected tee keeps a slot even in a crowd. **Distances** shows the range in tiles, **LOCK** for the selected tee and **FROZEN** for frozen tees. Names appear when standard name plates are off. Labels move or hide to avoid covering other labels, tees and the minimap. One tile is 32 world units.
 
 ## Minimap
 
@@ -111,11 +111,13 @@ Use **Map size** to resize the panel and **View width** to adjust the number of 
 
 Only enable automation on servers that permit it. To try the features locally, select **Start local server** at home, then **Join local server**. Use **C** at home, **Settings → MeowClient → Assists** in a game or `meow_settings 2` in the console.
 
-- **Aimbot** points your weapon at a visible tee while you hold fire. You control when to shoot. It aims at the current position, so moving targets and curved projectiles can still miss.
-- **Hook aim** uses the hook range and checks for blocked paths. It takes priority if you hold both fire and hook.
+- **Aimbot** assists while you hold fire. You decide when to shoot. It estimates where a visible tee will move and compensates for projectile speed and drop. The hammer requires contact range. Laser and DDNet shotgun use a direct beam up to the server’s laser reach.
+- **Hook aim** predicts where a tee will be when the hook reaches it. When you press hook and fire together, the hook takes priority at launch. Once it is flying, the weapon can aim independently.
 - **Auto jump** repeats jumps on landing while you hold jump. Release and tap again to use an air jump.
 
-Move the cursor over the preview to try the angle and range controls. The target closest to your aim direction takes priority. The marker shows the selected tee while your cursor stays under your control.
+Move the cursor over the preview to try the angle and range controls. The tee closest to your aim direction takes priority. A two-degree margin keeps the lock steady when targets cross. Both the tee and the corrected direction must be inside your aim angle. Release the button or move away to clear the lock. The marker shows the selected tee while your cursor stays under your control. With ESP and a weapon or hook guide on, a white diamond shows the predicted point of contact when it lies outside the target frame.
+
+Prediction assumes the last movement direction continues. Sudden turns, jumps, other players, teleports and network delays can still cause misses. The client checks direct paths and does not plan ricochets.
 
 All three assists start off and switch off on disconnect. The angle, range and marker preferences are saved. Select **Turn off all assists** or enter `meow_assists_off` in the console to disable them together.
 

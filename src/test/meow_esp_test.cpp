@@ -21,6 +21,26 @@ TEST(MeowEsp, EdgeIndicatorsPreserveBearing)
 	EXPECT_EQ(Meow::EdgePosition(vec2(50, 20), HalfView), vec2(50, 20));
 }
 
+TEST(MeowEsp, LabelsAvoidEachOtherAndReservedAreas)
+{
+	Meow::CLabelLayout Layout({0, 0, 200, 100});
+	Layout.Reserve({0, 0, 95, 30});
+	const auto A = Layout.Place(vec2(5, 15), 60, 16);
+	const auto B = Layout.Place(vec2(5, 15), 60, 16);
+	ASSERT_TRUE(A);
+	ASSERT_TRUE(B);
+	EXPECT_GT(A->x, 0);
+	EXPECT_GE(A->y, 32);
+	EXPECT_GT(B->y, A->y + A->h);
+	const auto Edge = Layout.Place(vec2(195, 91), 60, 16);
+	ASSERT_TRUE(Edge);
+	EXPECT_LT(Edge->x + Edge->w, 200);
+	EXPECT_LT(Edge->y + Edge->h, 100);
+	EXPECT_FALSE(Layout.Place(vec2(20, 20), 210, 16));
+	Layout.Reserve({0, 0, 200, 100});
+	EXPECT_FALSE(Layout.Place(vec2(110, 50), 60, 16));
+}
+
 TEST(MeowMinimap, SmoothProjection)
 {
 	const Meow::CMapView View{vec2(80, 52), vec2(48, 80), 4};

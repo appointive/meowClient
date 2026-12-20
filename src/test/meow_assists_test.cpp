@@ -1,3 +1,4 @@
+#include <game/client/components/meow_aim.h>
 #include <game/client/components/meow_assists.h>
 #include <game/client/components/meow_gap.h>
 
@@ -13,6 +14,11 @@ TEST(MeowAssists, SelectClosestAngleThenDistance)
 	Target.Consider(1, vec2(80, 0), Clear);
 	EXPECT_EQ(Target.m_Id, 1);
 	EXPECT_EQ(Target.m_Direction, vec2(1, 0));
+	EXPECT_EQ(Target.m_Impact, vec2(80, 0));
+	Target.Consider(4, vec2(120, 45), [] {
+		ADD_FAILURE() << "Lower priority candidate should skip simulation";
+		return true;
+	});
 }
 
 TEST(MeowAssists, ExcludeBlockedAndOutOfBounds)
@@ -27,6 +33,78 @@ TEST(MeowAssists, ExcludeBlockedAndOutOfBounds)
 	EXPECT_EQ(Target.m_Id, -1);
 	Target.Consider(5, vec2(300, 0), Clear);
 	EXPECT_EQ(Target.m_Id, 5);
+}
+
+TEST(MeowAssists, StableLockWithinConeOnly)
+{
+	auto Clear = [] { return true; };
+	Meow::CAimSelection Target(vec2(1, 0), 25, 600, 2);
+	Target.Consider(2, vec2(200, 5), Clear);
+	Target.Consider(1, vec2(100, 0), Clear);
+	EXPECT_EQ(Target.m_Id, 2);
+
+	Meow::CAimSelection Changed(vec2(1, 0), 25, 600, 2);
+	Changed.Consider(2, vec2(200, 20), Clear);
+	Changed.Consider(1, vec2(100, 0), Clear);
+	EXPECT_EQ(Changed.m_Id, 1);
+
+	Meow::CAimSelection Lost(vec2(1, 0), 25, 600, 2);
+	Lost.ConsiderShot(2, vec2(200, 0), [] {
+		return std::optional{Meow::CAimSolution{vec2(0, -1), vec2(200, -50)}};
+	});
+	Lost.Consider(2, vec2(200, 0), [] { return false; });
+	Lost.Consider(2, vec2(100, 50), Clear);
+	EXPECT_EQ(Lost.m_Id, -1);
+}
+
+TEST(MeowAssists, InterceptMovingTeeWithDrop)
+{
+	CTuningParams Tune;
+	for(int Weapon : {WEAPON_GUN, WEAPON_GRENADE, WEAPON_SHOTGUN})
+	{
+		auto Path = Meow::ProjectilePath(Weapon, Tune, true);
+		ASSERT_TRUE(Path);
+		const vec2 Delta(320, -10);
+		const vec2 Velocity(120, -80);
+		int Ticks = 0;
+		const auto Shot = Path->Intercept(Delta, [&] {
+			return Delta + Velocity * (++Ticks / (float)SERVER_TICK_SPEED);
+		});
+		ASSERT_TRUE(Shot);
+		const vec2 Hit = CalcPos(Shot->m_Direction * Meow::HAMMER_OFFSET, Shot->m_Direction, Path->m_Curvature, Path->m_Speed, Shot->m_Time);
+		EXPECT_LT(distance(Hit, Delta + Velocity * Shot->m_Time), 0.1f);
+		EXPECT_LT(Shot->m_Direction.y, normalize(Delta).y);
+	}
+	EXPECT_FALSE(Meow::ProjectilePath(WEAPON_SHOTGUN, Tune, false));
+	EXPECT_FALSE(Meow::ProjectilePath(WEAPON_LASER, Tune, true));
+}
+
+TEST(MeowAssists, RejectImpossibleShotsAndStopAtImpact)
+{
+	Meow::CProjectilePath Path{1000, 0, 0.5f};
+	const vec2 Delta(310, 0);
+	EXPECT_FALSE(Path.Intercept(vec2(550, 0), [] { return vec2(550, 0); }));
+	vec2 Running = Delta;
+	EXPECT_FALSE(Path.Intercept(Delta, [&] { return Running += vec2(25, 0); }));
+	const auto Shot = Path.Intercept(Delta, [&] { return Delta; });
+	ASSERT_TRUE(Shot);
+	EXPECT_NEAR(Shot->m_Time, 0.289f, 0.0001f);
+	EXPECT_TRUE(Path.Trace(vec2(0, 0), Shot->m_Direction, Shot->m_Time, [](vec2, vec2 To, int) { return To.x < 311; }));
+	EXPECT_FALSE(Path.Trace(vec2(0, 0), Shot->m_Direction, Shot->m_Time, [](vec2, vec2 To, int) { return To.x < 305; }));
+	Path.m_Speed = 0;
+	EXPECT_FALSE(Path.Intercept(Delta, [&] { return Delta; }));
+}
+
+TEST(MeowAssists, HookTravelsOnLaunchTick)
+{
+	vec2 Pos(100, 0);
+	auto Move = [&] { return Pos += vec2(0, 8); };
+	EXPECT_EQ(Meow::HookIntercept(Pos, 80, 380, Move), vec2(100, 0));
+	Pos = vec2(270, 0);
+	EXPECT_EQ(Meow::HookIntercept(Pos, 80, 380, Move), vec2(270, 16));
+	Pos = vec2(380, 0);
+	EXPECT_FALSE(Meow::HookIntercept(Pos, 80, 380, Move));
+	EXPECT_FALSE(Meow::HookIntercept(Pos, 0, 380, Move));
 }
 
 TEST(MeowAssists, HoldToJumpOnLanding)

@@ -2744,6 +2744,7 @@ if(CLIENT)
     components/meow.cpp
     components/meow.h
     components/meow_arcade.h
+    components/meow_aim.h
     components/meow_assists.h
     components/meow_esp.cpp
     components/meow_esp.h

@@ -4,7 +4,6 @@
 #define GAME_CLIENT_COMPONENTS_CONTROLS_H
 #include "meow_assists.h"
 
-
 #include <base/vmath.h>
 
 #include <engine/client.h>
@@ -50,6 +49,7 @@ public:
 	void OnStateChange(int NewState, int OldState) override;
 	int MeowTarget() const;
 	vec2 MeowAimDirection() const { return m_MeowAimDirection; }
+	vec2 MeowImpact() const { return m_MeowImpact; }
 	void DisableMeowAssists();
 	bool GapHeld() const;
 	vec2 GapCenter() const { return m_GapCenter; }
@@ -66,6 +66,7 @@ public:
 	void ResetInput(int Dummy);
 
 private:
+	std::optional<Meow::CAimSolution> FindMeowShot(int TargetId, vec2 Origin, bool Hook, int Weapon, float Range);
 	void ApplyMeowAssists(CNetObj_PlayerInput &Input);
 	void ReleaseGap();
 	void ApplyGap(CNetObj_PlayerInput &Input, int LocalId);
@@ -77,6 +78,7 @@ private:
 	int m_MeowTarget = -1;
 	int m_MeowDummy = -1;
 	vec2 m_MeowAimDirection = vec2(0, 0);
+	vec2 m_MeowImpact = vec2(0, 0);
 	static void ConKeyInputState(IConsole::IResult *pResult, void *pUserData);
 	static void ConKeyInputCounter(IConsole::IResult *pResult, void *pUserData);
 	static void ConKeyInputSet(IConsole::IResult *pResult, void *pUserData);
