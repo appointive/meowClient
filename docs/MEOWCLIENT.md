@@ -155,7 +155,7 @@ Open the console with **F1** and type `meow_settings` to open the panel. Use `me
 
 ## Building and testing
 
-See the [DDNet build guide](BUILDING.md) for prerequisites. With Ninja, a C++ compiler, Rust, Python and the Vulkan tools available, run these commands from the repository root.
+Install the [build requirements](BUILDING.md#requirements), then run these commands from the repository root.
 
 ```sh
 git submodule update --init --depth 1 ddnet-libs

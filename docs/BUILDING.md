@@ -1,12 +1,82 @@
-For basic build instructions, refer to the [Building section in the README](/README.md).
+# Building MeowClient
 
-The following is a non-exhaustive list of build arguments that can be passed to the `cmake` command-line tool in order to enable or disable options in build time:
+Clone the repository with its bundled libraries.
+
+```sh
+git clone --recursive https://github.com/appointive/meowClient.git
+cd meowClient
+```
+
+If you already have a checkout, run `git submodule update --init --recursive` instead.
+
+## Requirements
+
+You'll need a C++20 compiler, CMake, Ninja, Python 3 and [Rust](https://rustup.rs/) 1.85 or newer.
+
+### Windows
+
+Install [Visual Studio or the MSVC Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/) with **Desktop development with C++**, the Windows SDK and CMake tools. Run the [build commands](#build) in an x64 Developer PowerShell. For Vulkan support, install the [Vulkan SDK](https://vulkan.lunarg.com/sdk/home).
+
+### Debian and Ubuntu
+
+```sh
+sudo apt install build-essential cargo cmake git glslang-tools google-mock libavcodec-extra libavdevice-dev libavfilter-dev libavformat-dev libavutil-dev libcurl4-openssl-dev libfreetype6-dev libglew-dev libnotify-dev libogg-dev libopus-dev libopusfile-dev libpng-dev libsdl2-dev libsqlite3-dev libssl-dev libvulkan-dev libwavpack-dev libx264-dev ninja-build python3 rustc spirv-tools
+```
+
+### CentOS and AlmaLinux
+
+```sh
+sudo yum install cargo cmake ffmpeg-devel freetype-devel gcc gcc-c++ git glew-devel glslang gmock-devel gtest-devel libcurl-devel libnotify-devel libogg-devel libpng-devel libx264-devel ninja-build openssl-devel opus-devel opusfile-devel python3 rust SDL2-devel spirv-tools sqlite-devel vulkan-devel wavpack-devel
+```
+
+### Fedora
+
+```sh
+sudo dnf install cargo cmake ffmpeg-devel freetype-devel gcc gcc-c++ git glew-devel glslang gmock-devel gtest-devel libcurl-devel libnotify-devel libogg-devel libpng-devel make ninja-build openssl-devel opus-devel opusfile-devel python SDL2-devel spirv-tools sqlite-devel vulkan-devel wavpack-devel x264-devel
+```
+
+### Arch Linux
+
+```sh
+sudo pacman -S --needed base-devel cmake curl ffmpeg freetype2 git glew glslang gmock libnotify libpng ninja opusfile python rust sdl2 spirv-tools sqlite vulkan-headers vulkan-icd-loader wavpack x264
+```
+
+### Gentoo
+
+```sh
+emerge --ask dev-build/ninja dev-db/sqlite dev-lang/rust-bin dev-libs/glib dev-libs/openssl dev-util/glslang dev-util/spirv-headers dev-util/spirv-tools media-libs/freetype media-libs/glew media-libs/libglvnd media-libs/libogg media-libs/libpng media-libs/libsdl2 media-libs/libsdl2[vulkan] media-libs/opus media-libs/opusfile media-libs/pnglite media-libs/vulkan-loader[layers] media-sound/wavpack media-video/ffmpeg net-misc/curl x11-libs/gdk-pixbuf x11-libs/libnotify
+```
+
+### Void Linux
+
+```sh
+sudo xbps-install -S base-devel cargo cmake ffmpeg6-devel freetype-devel git glew-devel glslang gtest-devel libcurl-devel libnotify-devel libogg-devel libpng-devel ninja openssl-devel opus-devel opusfile-devel sqlite-devel SPIRV-Tools-devel vulkan-loader wavpack-devel x264-devel SDL2-devel
+```
+
+### macOS (Homebrew)
+
+```sh
+brew install cmake ffmpeg freetype glew glslang googletest libpng molten-vk ninja opusfile rust SDL2 spirv-tools vulkan-headers wavpack x264
+```
+
+## Build
+
+Run these commands from the repository root.
+
+```sh
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DINFORM_UPDATE=OFF
+cmake --build build --target game-client game-server
+```
+
+The client and local server are in `build/`. If you don't have the Vulkan tools, add `-DVULKAN=OFF` to the first command. See [Building and testing](MEOWCLIENT.md#building-and-testing) for the test suite.
+
+## CMake options
 
 * **-DCMAKE_BUILD_TYPE=[Release|Debug|RelWithDebInfo|MinSizeRel]** <br>
 	An optional CMake variable for setting the build type. If not set, defaults to "Release" if `-DDEV=ON` is **not** used, and "Debug" if `-DDEV=ON` is used. See `CMAKE_BUILD_TYPE` in CMake Documentation for more information.
 
 * **-DPREFER_BUNDLED_LIBS=[ON|OFF]** <br>
-	Whether to prefer bundled libraries over system libraries. Setting to ON will make DDNet use third party libraries available in the `ddnet-libs` folder, which is the git-submodule target of the [ddnet-libs](https://github.com/ddnet/ddnet-libs) repository mentioned above -- Useful if you do not have those libraries installed and want to avoid building them. If set to OFF, will only use bundled libraries when system libraries are not found. Default value is OFF.
+	Prefer the libraries in the [ddnet-libs](https://github.com/ddnet/ddnet-libs) submodule. By default, CMake checks for system libraries first.
 
 * **-DWEBSOCKETS=[ON|OFF]** <br>
 	Whether to enable WebSocket support for server. Setting to ON requires the `libwebsockets-dev` library installed. Default value is OFF.
