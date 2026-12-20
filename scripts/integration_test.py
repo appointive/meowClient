@@ -674,6 +674,7 @@ def meow_profiles(test_env):
 	client.wait_for_startup()
 	client.command(r'meow_profile 2 "A\"B" "X\\Y" "default" 250 2 1 101010 121212')
 	client.command("meow_accent 2")
+	client.command("cl_asset_emoticons default")
 	effects = ["meow_buddy 3", "meow_weather 2", "meow_burst 1", "meow_trail_style 3", "meow_trail_palette 2", "meow_starfall_best 425"]
 	for setting in effects:
 		client.command(setting)
@@ -719,6 +720,7 @@ def meow_profiles(test_env):
 	assert r'player_name "A\"B"' in second and r'player_clan "X\\Y"' in second
 	assert "player_country 250" in second and "player_default_eyes 2" in second
 	assert "meow_accent 2" in second
+	assert 'cl_asset_emoticons "default"' in first and 'cl_asset_emoticons "default"' in second
 	assert 'bind g "zoom+"' in second
 	for setting in effects:
 		assert setting in first and setting in second

@@ -32,6 +32,12 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 
 Press **K** at home or **Ctrl+F** in any MeowClient settings tab to open **Quick guide**. Start typing, then click a topic or press **Enter** to open the first result. Try **rainbow**, **hook**, **zoom**, or French keywords such as **traînée**, **portée** and **carte**. Clear the search to see all topics again.
 
+## Emoticons
+
+MeowClient uses the **redgirl** pack of 16 emoticons unless you have already selected another pack. Hold **Left Shift** in a game, point at an icon on the outer ring and release. Press **Esc** to cancel.
+
+To switch packs, press **K** at home and choose **Emoticons**, or open **Settings → Assets → Emoticons**. Select **default** for the original icons or **redgirl** to switch back. Each player sees the artwork from their own pack.
+
 ## Starfall
 
 Press **A** at home and start a round with **Space** or **Enter**. Move your tee with the mouse or the left and right arrow keys. You have 40 seconds and three hearts. Press **P** to pause or resume and **Esc** to return home. The game also pauses when the window loses focus or you open the console.

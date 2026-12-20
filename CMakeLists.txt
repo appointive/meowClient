@@ -1218,6 +1218,7 @@ set(EXPECTED_DATA
   # tidy-alphabetical-start
   announcement.txt
   arrow.png
+  assets/emoticons/redgirl.png
   assets/entities/comfort/ddnet.png
   assets/entities/license.txt
   assets/game/game_06.png

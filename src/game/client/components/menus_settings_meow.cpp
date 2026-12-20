@@ -670,6 +670,10 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 			"trails effects fx rainbow trans flag pride palette ribbon bubbles stars duration couleur traînée trainee trainée drapeau arc-en-ciel multicolor", EMeowPage::STUDIO},
 		{"Minimap", "Choose when to show it, then set the zoom.", FontIcon::MAP,
 			"mini map radar view width size grid terrain layer walls hazards side position carte taille grille murs gel glace", EMeowPage::MINIMAP},
+		{"Emoticons", "Switch between redgirl and the original icons.", FontIcon::COMMENT,
+			"emote emotes emoji emojis packs assets reactions stickers icones icônes émoticônes réactions", EMeowPage::GUIDE, SETTINGS_ASSETS},
+		{"Tee skin", "Choose your tee's skin and colors.", FontIcon::PENCIL,
+			"skins body feet appearance personnage peau couleur pieds corps", EMeowPage::GUIDE, SETTINGS_TEE},
 		{"Player profiles", "Save your current name and skin in a slot.", FontIcon::USER,
 			"discord presence profiles nickname character tee clan country edit apply switch identity profil pseudo nom personnage peau", EMeowPage::PROFILES},
 		{"ESP & reach", "See player distances and hook range.", FontIcon::EYE,
@@ -690,7 +694,8 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 	const char *pQuery = m_MeowSearch.GetString();
 	const bool OpenFirst = m_MeowSearch.IsActive() && Ui()->ConsumeHotkey(CUi::HOTKEY_ENTER);
 	const float W = (MainView.w - 10) / 2;
-	const float H = (MainView.h - 32) / 5;
+	constexpr int Rows = (std::size(aTopics) + 1) / 2;
+	const float H = (MainView.h - (Rows - 1) * 8) / Rows;
 	int Matches = 0;
 	for(size_t i = 0; i < std::size(aTopics); ++i)
 	{
@@ -731,6 +736,10 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 			m_MeowSearch.Deactivate();
 			Ui()->SetActiveItem(nullptr);
 			m_MeowSearch.Clear();
+			if(Topic.m_Settings == SETTINGS_ASSETS)
+				SelectEmoticonsTab();
+			else if(Topic.m_Settings == SETTINGS_TEE)
+				m_Dummy = false;
 			g_Config.m_UiSettingsPage = Topic.m_Settings;
 			m_MeowPage = Topic.m_Page;
 			return;

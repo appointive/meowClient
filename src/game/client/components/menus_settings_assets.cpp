@@ -230,6 +230,13 @@ static CLineInputBuffered<64> s_aFilterInputs[NUMBER_OF_ASSETS_TABS];
 
 static int s_CurCustomTab = ASSETS_TAB_ENTITIES;
 
+void CMenus::SelectEmoticonsTab()
+{
+	s_CurCustomTab = ASSETS_TAB_EMOTICONS;
+	s_aFilterInputs[s_CurCustomTab].Clear();
+	gs_aInitCustomList[s_CurCustomTab] = true;
+}
+
 static const CMenus::SCustomItem *GetCustomItem(int CurTab, size_t Index)
 {
 	if(CurTab == ASSETS_TAB_ENTITIES)
