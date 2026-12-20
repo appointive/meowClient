@@ -131,8 +131,16 @@ void CRenderTools::Init(IGraphics *pGraphics, ITextRender *pTextRender)
 
 void CRenderTools::RenderCursor(vec2 Center, float Size) const
 {
+	const auto Ghost = g_pData->m_aImages[IMAGE_GHOST_CURSOR].m_Id;
+	const bool UseGhost = g_Config.m_MeowGhostCursor && Ghost.IsValid() && !Ghost.IsNullTexture();
+	if(UseGhost)
+	{
+		// The click point is on the upper-left outline of the ghost's head.
+		Size *= 1.3f;
+		Center -= vec2(0.14f, 0.13f) * Size;
+	}
 	Graphics()->WrapClamp();
-	Graphics()->TextureSet(g_pData->m_aImages[IMAGE_CURSOR].m_Id);
+	Graphics()->TextureSet(UseGhost ? Ghost : g_pData->m_aImages[IMAGE_CURSOR].m_Id);
 	Graphics()->QuadsBegin();
 	Graphics()->SetColor(1.0f, 1.0f, 1.0f, 1.0f);
 	IGraphics::CQuadItem QuadItem(Center.x, Center.y, Size, Size);

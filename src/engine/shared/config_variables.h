@@ -229,6 +229,7 @@ MACRO_CONFIG_STR(ClDummy7SkinEyes, dummy7_skin_eyes, protocol7::MAX_SKIN_ARRAY_S
 MACRO_CONFIG_INT(UiPage, ui_page, 6, 6, 13, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface page")
 MACRO_CONFIG_INT(UiSettingsPage, ui_settings_page, 0, 0, 11, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Interface settings page")
 MACRO_CONFIG_INT(MeowTheme, meow_theme, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Use MeowClient menu scenery")
+MACRO_CONFIG_INT(MeowGhostCursor, meow_ghost_cursor, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Use the ghost pointer in menus and selection wheels")
 MACRO_CONFIG_INT(MeowMotion, meow_motion, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Animate the home screen")
 MACRO_CONFIG_INT(MeowWeather, meow_weather, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Home scenery (0 petals, 1 snow, 2 fireflies, 3 meteors)")
 MACRO_CONFIG_INT(MeowTrailStyle, meow_trail_style, 0, 0, 3, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Trail style (0 ribbon, 1 rainbow, 2 stardust, 3 bubbles)")
@@ -398,7 +399,7 @@ MACRO_CONFIG_INT(ClPrintMotd, cl_print_motd, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_S
 MACRO_CONFIG_INT(ClFriendsIgnoreClan, cl_friends_ignore_clan, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Ignore clan tag when searching for friends")
 
 MACRO_CONFIG_STR(ClAssetsEntities, cl_assets_entities, 50, "default", CFGFLAG_SAVE | CFGFLAG_CLIENT, "The asset/assets for entities")
-MACRO_CONFIG_STR(ClAssetGame, cl_asset_game, 50, "default", CFGFLAG_SAVE | CFGFLAG_CLIENT, "The asset for game")
+MACRO_CONFIG_STR(ClAssetGame, cl_asset_game, 50, "no_v4", CFGFLAG_SAVE | CFGFLAG_CLIENT, "The asset for game")
 MACRO_CONFIG_STR(ClAssetEmoticons, cl_asset_emoticons, 50, "redgirl", CFGFLAG_SAVE | CFGFLAG_CLIENT, "The asset for emoticons")
 MACRO_CONFIG_STR(ClAssetParticles, cl_asset_particles, 50, "default", CFGFLAG_SAVE | CFGFLAG_CLIENT, "The asset for particles")
 MACRO_CONFIG_STR(ClAssetHud, cl_asset_hud, 50, "default", CFGFLAG_SAVE | CFGFLAG_CLIENT, "The asset for HUD")

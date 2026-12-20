@@ -1222,6 +1222,7 @@ set(EXPECTED_DATA
   assets/entities/comfort/ddnet.png
   assets/entities/license.txt
   assets/game/game_06.png
+  assets/game/no_v4.png
   audio/foley_body_impact-01.wv
   audio/foley_body_impact-02.wv
   audio/foley_body_impact-03.wv
@@ -1661,6 +1662,7 @@ set(EXPECTED_DATA
   fonts/SourceHanSans.ttc
   fonts/index.json
   game.png
+  ghostcursor.png
   gui_buttons.png
   gui_cursor.png
   gui_icons.png

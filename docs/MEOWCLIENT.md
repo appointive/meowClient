@@ -32,6 +32,12 @@ If you already play DDNet, MeowClient imports your existing settings on first la
 
 Press **K** at home or **Ctrl+F** in any MeowClient settings tab to open **Quick guide**. Start typing, then click a topic or press **Enter** to open the first result. Try **rainbow**, **hook**, **zoom**, or French keywords such as **traînée**, **portée** and **carte**. Clear the search to see all topics again.
 
+## Weapons and pointer
+
+The **no_v4** game pack adds pink weapons, pickups, flags and crosshairs. To change it, press **K** at home and choose **Weapons & items**, or go to **Settings → Assets → Game**. Select **default** for the original artwork. MeowClient keeps any game pack you have already selected.
+
+The ghost pointer appears in menus and selection wheels. Click with the upper-left edge of its head. To use the original arrow, open **Settings → MeowClient → Profiles** and turn off **Ghost cursor**. This leaves your weapon crosshair unchanged.
+
 ## Emoticons
 
 MeowClient uses the **redgirl** pack of 16 emoticons unless you have already selected another pack. Hold **Left Shift** in a game, point at an icon on the outer ring and release. Press **Esc** to cancel.

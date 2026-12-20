@@ -566,7 +566,7 @@ protected:
 
 	// found in menus_settings_assets.cpp
 	void RenderSettingsAssets(CUIRect MainView);
-	void SelectEmoticonsTab();
+	void SelectAssetTab(int Tab);
 
 	// found in menus_settings_appearance.cpp
 	void RenderSettingsAppearance(CUIRect MainView);
@@ -760,6 +760,17 @@ public:
 		SETTINGS_MEOW,
 
 		SETTINGS_LENGTH,
+	};
+
+	enum
+	{
+		ASSETS_TAB_ENTITIES,
+		ASSETS_TAB_GAME,
+		ASSETS_TAB_EMOTICONS,
+		ASSETS_TAB_PARTICLES,
+		ASSETS_TAB_HUD,
+		ASSETS_TAB_EXTRAS,
+		NUMBER_OF_ASSETS_TABS,
 	};
 
 	enum

@@ -590,7 +590,7 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 			g_Config.m_MeowAccent = i;
 	}
 	Style.Text(Colors, Localize("Accent color"), 14, Soft);
-	Style.Toggle(Row(Right, 36, 6), "Custom background", g_Config.m_MeowTheme);
+	Pair("Background", g_Config.m_MeowTheme, "Ghost cursor", g_Config.m_MeowGhostCursor);
 	if(g_Config.m_MeowTheme)
 		Style.Toggle(Row(Right, 36, 6), "Menu animation", g_Config.m_MeowMotion);
 	if(MainView.h >= 450)
@@ -664,6 +664,7 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 		const char *m_pKeywords;
 		EMeowPage m_Page;
 		int m_Settings = SETTINGS_MEOW;
+		int m_AssetTab = -1;
 	};
 	const CTopic aTopics[] = {
 		{"Trail colors", "Pick a trail shape, then click a color swatch.", FontIcon::BRUSH,
@@ -671,9 +672,13 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 		{"Minimap", "Choose when to show it, then set the zoom.", FontIcon::MAP,
 			"mini map radar view width size grid terrain layer walls hazards side position carte taille grille murs gel glace", EMeowPage::MINIMAP},
 		{"Emoticons", "Switch between redgirl and the original icons.", FontIcon::COMMENT,
-			"emote emotes emoji emojis packs assets reactions stickers icones icônes émoticônes réactions", EMeowPage::GUIDE, SETTINGS_ASSETS},
+			"emote emotes emoji emojis packs assets reactions stickers icones icônes émoticônes réactions", EMeowPage::GUIDE, SETTINGS_ASSETS, ASSETS_TAB_EMOTICONS},
 		{"Tee skin", "Choose your tee's skin and colors.", FontIcon::PENCIL,
 			"skins body feet appearance personnage peau couleur pieds corps", EMeowPage::GUIDE, SETTINGS_TEE},
+		{"Weapons & items", "Choose no_v4 or another game pack.", FontIcon::LAYER_GROUP,
+			"assets game skin pink weapons items hook crosshair gun hammer ninja armor health flags no v4 rose armes objets viseur grappin marteau", EMeowPage::GUIDE, SETTINGS_ASSETS, ASSETS_TAB_GAME},
+		{"Mouse pointer", "Switch between the ghost cursor and arrow.", FontIcon::ARROW_UP_RIGHT_FROM_SQUARE,
+			"ghostcursor menus pointer mouse cursor style curseur souris pointeur fantome fantôme flèche", EMeowPage::PROFILES},
 		{"Player profiles", "Save your current name and skin in a slot.", FontIcon::USER,
 			"discord presence profiles nickname character tee clan country edit apply switch identity profil pseudo nom personnage peau", EMeowPage::PROFILES},
 		{"ESP & reach", "See player distances and hook range.", FontIcon::EYE,
@@ -723,8 +728,8 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 		Line.VSplitLeft(28, &Icon, &Line);
 		Line.VSplitLeft(8, nullptr, &Line);
 		Line.VSplitRight(16, &Line, &Arrow);
-		Line.HMargin((H - 43) * 0.5f, &Line);
-		Line.HSplitMid(&Title, &Hint, 4);
+		Line.HMargin((H - 38) * 0.5f, &Line);
+		Line.HSplitMid(&Title, &Hint, 2);
 		TextRender()->SetFontPreset(EFontPreset::ICON_FONT);
 		Style.Text(Icon, Topic.m_pIcon, 17, Accent, TEXTALIGN_MC);
 		Style.Text(Arrow, FontIcon::CHEVRON_RIGHT, 10, Hot ? Accent : Meow::SOFT, TEXTALIGN_MC);
@@ -736,8 +741,8 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 			m_MeowSearch.Deactivate();
 			Ui()->SetActiveItem(nullptr);
 			m_MeowSearch.Clear();
-			if(Topic.m_Settings == SETTINGS_ASSETS)
-				SelectEmoticonsTab();
+			if(Topic.m_AssetTab != -1)
+				SelectAssetTab(Topic.m_AssetTab);
 			else if(Topic.m_Settings == SETTINGS_TEE)
 				m_Dummy = false;
 			g_Config.m_UiSettingsPage = Topic.m_Settings;

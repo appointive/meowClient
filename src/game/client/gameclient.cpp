@@ -60,6 +60,7 @@
 #include <engine/engine.h>
 #include <engine/favorites.h>
 #include <engine/friends.h>
+#include <engine/gfx/image_manipulation.h>
 #include <engine/graphics.h>
 #include <engine/map.h>
 #include <engine/serverbrowser.h>
@@ -415,6 +416,18 @@ void CGameClient::OnInit()
 			LoadHudSkin(g_Config.m_ClAssetHud);
 		else if(i == IMAGE_EXTRAS)
 			LoadExtrasSkin(g_Config.m_ClAssetExtras);
+		else if(i == IMAGE_GHOST_CURSOR)
+		{
+			// Keep the full-size artwork on disk, but only upload a small pointer texture.
+			auto &Cursor = g_pData->m_aImages[i];
+			CImageInfo Image;
+			if(Graphics()->LoadPng(Image, Cursor.m_pFilename, IStorage::TYPE_ALL))
+			{
+				if(Image.m_Width > 256 && Image.m_Width == Image.m_Height)
+					ResizeImage(Image, 256, 256);
+				Cursor.m_Id = Graphics()->LoadTextureRawMove(Image, 0, Cursor.m_pFilename);
+			}
+		}
 		else if(g_pData->m_aImages[i].m_pFilename[0] == '\0') // handle special null image without filename
 			g_pData->m_aImages[i].m_Id = IGraphics::CTextureHandle();
 		else if(i != IMAGE_MEOW)

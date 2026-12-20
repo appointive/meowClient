@@ -25,18 +25,6 @@ struct SMenuAssetScanUser
 	TMenuAssetScanLoadedFunc m_LoadedFunc;
 };
 
-// IDs of the tabs in the Assets menu
-enum
-{
-	ASSETS_TAB_ENTITIES = 0,
-	ASSETS_TAB_GAME = 1,
-	ASSETS_TAB_EMOTICONS = 2,
-	ASSETS_TAB_PARTICLES = 3,
-	ASSETS_TAB_HUD = 4,
-	ASSETS_TAB_EXTRAS = 5,
-	NUMBER_OF_ASSETS_TABS = 6,
-};
-
 void CMenus::LoadEntities(SCustomEntities *pEntitiesItem, void *pUser)
 {
 	auto *pRealUser = (SMenuAssetScanUser *)pUser;
@@ -218,38 +206,38 @@ static std::vector<const CMenus::SCustomParticle *> gs_vpSearchParticlesList;
 static std::vector<const CMenus::SCustomHud *> gs_vpSearchHudList;
 static std::vector<const CMenus::SCustomExtras *> gs_vpSearchExtrasList;
 
-static bool gs_aInitCustomList[NUMBER_OF_ASSETS_TABS] = {
+static bool gs_aInitCustomList[CMenus::NUMBER_OF_ASSETS_TABS] = {
 	true,
 };
 
-static size_t gs_aCustomListSize[NUMBER_OF_ASSETS_TABS] = {
+static size_t gs_aCustomListSize[CMenus::NUMBER_OF_ASSETS_TABS] = {
 	0,
 };
 
-static CLineInputBuffered<64> s_aFilterInputs[NUMBER_OF_ASSETS_TABS];
+static CLineInputBuffered<64> s_aFilterInputs[CMenus::NUMBER_OF_ASSETS_TABS];
 
-static int s_CurCustomTab = ASSETS_TAB_ENTITIES;
+static int s_CurCustomTab = CMenus::ASSETS_TAB_ENTITIES;
 
-void CMenus::SelectEmoticonsTab()
+void CMenus::SelectAssetTab(int Tab)
 {
-	s_CurCustomTab = ASSETS_TAB_EMOTICONS;
+	s_CurCustomTab = Tab;
 	s_aFilterInputs[s_CurCustomTab].Clear();
 	gs_aInitCustomList[s_CurCustomTab] = true;
 }
 
 static const CMenus::SCustomItem *GetCustomItem(int CurTab, size_t Index)
 {
-	if(CurTab == ASSETS_TAB_ENTITIES)
+	if(CurTab == CMenus::ASSETS_TAB_ENTITIES)
 		return gs_vpSearchEntitiesList[Index];
-	else if(CurTab == ASSETS_TAB_GAME)
+	else if(CurTab == CMenus::ASSETS_TAB_GAME)
 		return gs_vpSearchGamesList[Index];
-	else if(CurTab == ASSETS_TAB_EMOTICONS)
+	else if(CurTab == CMenus::ASSETS_TAB_EMOTICONS)
 		return gs_vpSearchEmoticonsList[Index];
-	else if(CurTab == ASSETS_TAB_PARTICLES)
+	else if(CurTab == CMenus::ASSETS_TAB_PARTICLES)
 		return gs_vpSearchParticlesList[Index];
-	else if(CurTab == ASSETS_TAB_HUD)
+	else if(CurTab == CMenus::ASSETS_TAB_HUD)
 		return gs_vpSearchHudList[Index];
-	else if(CurTab == ASSETS_TAB_EXTRAS)
+	else if(CurTab == CMenus::ASSETS_TAB_EXTRAS)
 		return gs_vpSearchExtrasList[Index];
 	dbg_assert_failed("Invalid CurTab: %d", CurTab);
 }
