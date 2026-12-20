@@ -383,6 +383,7 @@ void CHud::RenderMeowEsp()
 	const bool Hammer = Esp && g_Config.m_MeowEspHammer && !Local.m_HammerHitDisabled;
 	const float Box = std::max(9.0f, 27.0f * Scale);
 	const int Marked = Esp && g_Config.m_MeowAimMarker ? Controls.MeowTarget() : -1;
+	const int StickyId = Esp && g_Config.m_MeowAimMarker ? Controls.StickyTarget() : -1;
 	const vec2 Focus = Marked >= 0 ? Pos + (GameClient()->m_aClients[Marked].m_RenderPos - World) * Scale : Pos;
 	const vec2 Impact = Pos + (Controls.MeowImpact() - World) * Scale;
 	const bool ShowImpact = Marked >= 0 && (g_Config.m_MeowEspWeapon || g_Config.m_MeowEspHook) && distance(Impact, Focus) > Box + 10;
@@ -404,9 +405,11 @@ void CHud::RenderMeowEsp()
 		aTees[Count++] = {i, length(Delta), Delta, Pos + Delta * Scale, OtherTeam ? GRAY : ROSE, Frozen, View.Inside(Player.m_RenderPos)};
 	}
 	const int Limit = std::min(Count, g_Config.m_MeowEspLimit);
-	std::partial_sort(aTees.begin(), aTees.begin() + Limit, aTees.begin() + Count, [Marked](const CTee &A, const CTee &B) {
+	std::partial_sort(aTees.begin(), aTees.begin() + Limit, aTees.begin() + Count, [Marked, StickyId](const CTee &A, const CTee &B) {
 		if((A.m_Id == Marked) != (B.m_Id == Marked))
 			return A.m_Id == Marked;
+		if((A.m_Id == StickyId) != (B.m_Id == StickyId))
+			return A.m_Id == StickyId;
 		return A.m_Distance == B.m_Distance ? A.m_Id < B.m_Id : A.m_Distance < B.m_Distance;
 	});
 
@@ -514,9 +517,16 @@ void CHud::RenderMeowEsp()
 			const char *pName = GameClient()->m_aClients[Tee.m_Id].m_aName;
 			str_format(aText, sizeof(aText), "%s%s%.1f tiles", g_Config.m_ClNamePlates ? "" : pName, g_Config.m_ClNamePlates ? "" : "   ", Tee.m_Distance / 32.0f);
 			const bool Locked = Tee.m_Id == Marked;
-			const char *pStatus = Locked ? (Tee.m_Frozen ? "LOCK  FROZEN" : "LOCK") : (Tee.m_Frozen ? "FROZEN" : "");
+			const bool Waiting = Tee.m_Id == StickyId && !Controls.m_aLastData[g_Config.m_ClDummy].m_Hook;
+			const char *pStatus = Tee.m_Frozen ? "FROZEN" : "";
+			if(Waiting)
+				pStatus = Tee.m_Frozen ? "WAITING  FROZEN" : "WAITING";
+			else if(Tee.m_Id == StickyId)
+				pStatus = Tee.m_Frozen ? "STICKY  FROZEN" : "STICKY";
+			else if(Locked)
+				pStatus = Tee.m_Frozen ? "LOCK  FROZEN" : "LOCK";
 			const float Offset = Tee.m_Pos.y + Box + 26 < Screen.h ? Box + 5 : -Box - 23;
-			Label(Graphics(), TextRender(), Layout, Tee.m_Pos + vec2(0, Offset), Tee.m_Color, aText, pStatus);
+			Label(Graphics(), TextRender(), Layout, Tee.m_Pos + vec2(0, Offset), Waiting ? GOLD : Tee.m_Color, aText, pStatus);
 		}
 	}
 	if(Esp && g_Config.m_MeowEspHook && HookRange >= Meow::HOOK_START)

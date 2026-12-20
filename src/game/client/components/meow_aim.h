@@ -14,6 +14,7 @@ namespace Meow
 	constexpr float HAMMER_OFFSET = CCharacterCore::PhysicalSize() * 0.75f;
 	constexpr float HAMMER_RADIUS = CCharacterCore::PhysicalSize() * 1.5f;
 	constexpr float HOOK_START = CCharacterCore::PhysicalSize() * 1.5f;
+	constexpr float HOOK_RADIUS = CCharacterCore::PhysicalSize() + 2.0f;
 
 	inline bool InHammerArea(vec2 Delta, vec2 Aim)
 	{
@@ -120,12 +121,43 @@ namespace Meow
 			const float Start = End;
 			End = std::min(Range, Start + Speed);
 			const float Distance = length(Delta);
-			if(Distance <= End && Distance > Start - (CCharacterCore::PhysicalSize() + 2))
+			// A tee can touch the tip before its center reaches the segment.
+			if(Distance <= Range && Distance < End + HOOK_RADIUS && Distance > Start - HOOK_RADIUS)
 				return Delta;
 			if(End < Range)
 				Delta = Advance();
 		}
 		return std::nullopt;
+	}
+
+	// Prefer a center hit. If a tee crosses that line, try a small offset on
+	// either side, staying inside the same hit radius used by CCharacterCore.
+	template<typename F>
+	std::optional<vec2> HookDirection(vec2 Target, float Speed, float Range, int TravelTicks, F Clear)
+	{
+		const vec2 Center = normalize(Target);
+		const vec2 Normal(-Center.y, Center.x);
+		const float Start = HOOK_START + Speed * TravelTicks;
+		const float End = std::min(Range, Start + Speed);
+		if(End <= Start)
+			return std::nullopt;
+		for(float Side : {0.0f, 0.4f, -0.4f, 0.8f, -0.8f})
+		{
+			const vec2 Aim = normalize(Target + Normal * (Side * HOOK_RADIUS));
+			const float Along = std::clamp(dot(Target, Aim), Start, End);
+			if(distance(Aim * Along, Target) < HOOK_RADIUS && Clear(Aim, Along))
+				return Aim;
+		}
+		return std::nullopt;
+	}
+
+	// For two contacts on the same tick the game takes the tee closest to
+	// the start of that segment, irrespective of how close it is to the ray.
+	inline bool HookIntercepted(vec2 From, vec2 To, vec2 Other, vec2 Target, bool FinalSegment)
+	{
+		vec2 Closest;
+		return (!FinalSegment || distance(From, Other) <= distance(From, Target)) &&
+		       closest_point_on_line(From, To, Other, Closest) && distance(Closest, Other) < HOOK_RADIUS;
 	}
 }
 

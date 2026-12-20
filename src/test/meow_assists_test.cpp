@@ -107,6 +107,78 @@ TEST(MeowAssists, HookTravelsOnLaunchTick)
 	EXPECT_FALSE(Meow::HookIntercept(Pos, 0, 380, Move));
 }
 
+TEST(MeowAssists, StickyHookKeepsOneTeeAcrossServerRelease)
+{
+	using EAction = Meow::CStickyHook::EAction;
+	Meow::CStickyHook Hook;
+	EXPECT_EQ(Hook.Update(0, true, HOOK_IDLE, -1, false), EAction::ACQUIRE);
+	Hook.Lock(7);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_FLYING, -1, true), EAction::TRACK);
+	for(int i = 0; i < 80; ++i)
+		EXPECT_EQ(Hook.Update(0, true, HOOK_GRABBED, 7, true), EAction::TRACK);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_RETRACTED, -1, true), EAction::RELEASE);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_RETRACTED, -1, true), EAction::RELEASE);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_IDLE, -1, true), EAction::RETRY);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_IDLE, -1, true), EAction::RETRY);
+	EXPECT_EQ(Hook.Target(), 7);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_GRABBED, 7, true), EAction::TRACK);
+	EXPECT_EQ(Hook.Update(0, false, HOOK_GRABBED, 7, true), EAction::MANUAL);
+	EXPECT_EQ(Hook.Target(), -1);
+}
+
+TEST(MeowAssists, StickyHookRespectsManualAndGroundHooks)
+{
+	using EAction = Meow::CStickyHook::EAction;
+	Meow::CStickyHook Hook;
+	EXPECT_EQ(Hook.Update(0, true, HOOK_IDLE, -1, false), EAction::ACQUIRE);
+	// A manual launch with no initial target must never automatically retry.
+	EXPECT_EQ(Hook.Update(0, true, HOOK_RETRACTED, -1, false), EAction::MANUAL);
+	for(int Attached : {-1, 3})
+	{
+		Hook.Update(0, false, HOOK_IDLE, -1, false);
+		Hook.Update(0, true, HOOK_IDLE, -1, false);
+		Hook.Lock(7);
+		EXPECT_EQ(Hook.Update(0, true, HOOK_GRABBED, Attached, true), EAction::MANUAL);
+		EXPECT_EQ(Hook.Target(), -1);
+		EXPECT_EQ(Hook.Update(0, true, HOOK_RETRACTED, -1, true), EAction::MANUAL);
+	}
+}
+
+TEST(MeowAssists, StickyHookInvalidationAndDummySwap)
+{
+	using EAction = Meow::CStickyHook::EAction;
+	Meow::CStickyHook Hook;
+	Hook.Update(0, true, HOOK_IDLE, -1, false);
+	Hook.Lock(3);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_RETRACT_START, -1, true), EAction::RELEASE);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_IDLE, -1, false), EAction::RELEASE);
+	EXPECT_EQ(Hook.Target(), -1);
+	// A new player occupying the old slot cannot inherit the lock.
+	EXPECT_EQ(Hook.Update(0, true, HOOK_IDLE, -1, true), EAction::RELEASE);
+	Hook.Update(0, false, HOOK_IDLE, -1, false);
+	EXPECT_EQ(Hook.Update(0, true, HOOK_IDLE, -1, true), EAction::ACQUIRE);
+	Hook.Lock(5);
+	EXPECT_EQ(Hook.Update(1, true, HOOK_FLYING, -1, true), EAction::MANUAL);
+	EXPECT_EQ(Hook.Target(), -1);
+}
+
+TEST(MeowAssists, HookTouchesWithTipAndAvoidsInterveningTee)
+{
+	const vec2 Near(144, 0);
+	EXPECT_EQ(Meow::HookIntercept(Near, 80, 380, [] { return vec2(160, 30); }), Near);
+	const vec2 Target(265, 0);
+	const vec2 Blocker(155, 24);
+	auto Aim = Meow::HookDirection(Target, 80, 380, 2, [&](vec2 D, float) {
+		return !Meow::HookIntercepted(D * 122, D * 202, Blocker, Target, false);
+	});
+	ASSERT_TRUE(Aim);
+	EXPECT_LT(Aim->y, 0);
+	EXPECT_LT(distance(Target, *Aim * dot(Target, *Aim)), Meow::HOOK_RADIUS);
+	EXPECT_FALSE(Meow::HookDirection(Target, 80, 380, 2, [](vec2, float) { return false; }));
+	EXPECT_TRUE(Meow::HookIntercepted(vec2(202, 0), vec2(282, 0), vec2(247, 0), Target, true));
+	EXPECT_FALSE(Meow::HookIntercepted(vec2(202, 0), vec2(282, 0), vec2(276, 0), Target, true));
+}
+
 TEST(MeowAssists, HoldToJumpOnLanding)
 {
 	Meow::CAutoJump Jump;

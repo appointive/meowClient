@@ -251,7 +251,7 @@ MACRO_CONFIG_INT(MeowTrail, meow_trail, 1, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, 
 MACRO_CONFIG_INT(MeowTrailDuration, meow_trail_duration, 240, 80, 600, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Tee trail duration in milliseconds")
 MACRO_CONFIG_INT(MeowInputs, meow_inputs, 0, 0, 1, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Show local inputs in the HUD")
 MACRO_CONFIG_INT(MeowAimbot, meow_aimbot, 0, 0, 1, CFGFLAG_CLIENT, "Aim at a visible tee while firing, until disconnect")
-MACRO_CONFIG_INT(MeowHookAim, meow_hook_aim, 0, 0, 1, CFGFLAG_CLIENT, "Aim at a reachable tee while hooking, until disconnect")
+MACRO_CONFIG_INT(MeowHookAim, meow_hook_aim, 0, 0, 2, CFGFLAG_CLIENT, "Hook aim mode until disconnect (0 = off, 1 = single, 2 = sticky)")
 MACRO_CONFIG_INT(MeowAutoJump, meow_auto_jump, 0, 0, 1, CFGFLAG_CLIENT, "Jump on landing while jump is held, until disconnect")
 MACRO_CONFIG_INT(MeowAimAngle, meow_aim_angle, 25, 1, 180, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Maximum aim correction in degrees")
 MACRO_CONFIG_INT(MeowAimRange, meow_aim_range, 600, 64, 1200, CFGFLAG_CLIENT | CFGFLAG_SAVE, "Maximum aim distance in world units")

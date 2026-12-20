@@ -411,7 +411,15 @@ void CMenus::RenderSettingsMeow(CUIRect MainView)
 	{
 		Style.Text(Row(Left, 24), "Controls", 17);
 		Style.Toggle(Row(Left, 60), "Aimbot", g_Config.m_MeowAimbot, "Hold fire to lead moving targets.");
-		Style.Toggle(Row(Left, 60), "Hook aim", g_Config.m_MeowHookAim, "Hold hook to lead a tee within reach.");
+		Style.Text(Row(Left, 21, 4), "Hook aim", 14);
+		static CButtonContainer s_aHookModes[3];
+		const char *const apHookModes[] = {"Off", "Single", "Sticky"};
+		g_Config.m_MeowHookAim = Style.Options(Row(Left, 34, 3), s_aHookModes, apHookModes, g_Config.m_MeowHookAim);
+		const char *const apHookHints[] = {
+			"Choose Sticky to rehook the same tee.",
+			"Aim once per press. Release to aim again.",
+			"Hold to rehook the same tee. Release to stop."};
+		Style.Text(Row(Left, 19, 9), apHookHints[g_Config.m_MeowHookAim], 12, Soft);
 		Style.Toggle(Row(Left, 60), "Auto jump", g_Config.m_MeowAutoJump, "Hold jump to jump again on landing.");
 		char aKey[64];
 		GameClient()->m_Binds.GetKey("+meow_gap", aKey, sizeof(aKey));
@@ -684,7 +692,7 @@ void CMenus::RenderMeowGuide(CUIRect MainView)
 		{"Pets & jump effects", "Choose a pet or add a burst to each jump.", FontIcon::HEART,
 			"trails effects fx kitten ghost bunny stars hearts confetti companion pet jump chat lapin fantôme compagnon saut effet buddy", EMeowPage::STUDIO},
 		{"Movement & aim", "Find gap assist, auto jump and aim settings.", FontIcon::GEAR,
-			"assists aimbot aiming hook angle marker center opening gap passage trou visée visee saut automatique mouvement aide", EMeowPage::ASSISTS},
+			"assists aimbot aiming hook sticky rehook collant accroche angle marker center opening gap passage trou visée visee saut automatique mouvement aide", EMeowPage::ASSISTS},
 		{"Player title", "Add animated text above your tee. Press Y at home.", FontIcon::STAR,
 			"badge label nameplate tag head gradient rainbow trans flag pride custom colors title text titre texte tête tete pseudo couleur animé anime drapeau", EMeowPage::TITLE},
 		{"Keyboard shortcuts", "Rebind gap assist or the quick settings wheel.", FontIcon::KEYBOARD,

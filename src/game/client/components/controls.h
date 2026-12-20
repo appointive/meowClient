@@ -48,6 +48,7 @@ public:
 	void OnReset() override;
 	void OnStateChange(int NewState, int OldState) override;
 	int MeowTarget() const;
+	int StickyTarget() const { return m_StickyHook.Target(); }
 	vec2 MeowAimDirection() const { return m_MeowAimDirection; }
 	vec2 MeowImpact() const { return m_MeowImpact; }
 	void DisableMeowAssists();
@@ -74,6 +75,7 @@ private:
 	vec2 m_GapCenter = vec2(0, 0);
 	int m_GapWidth = 0;
 	bool m_GapAligned = false;
+	Meow::CStickyHook m_StickyHook;
 	Meow::CAutoJump m_aAutoJump[NUM_DUMMIES];
 	int m_MeowTarget = -1;
 	int m_MeowDummy = -1;

@@ -3,6 +3,8 @@
 
 #include <base/vmath.h>
 
+#include <game/gamecore.h>
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -72,6 +74,58 @@ namespace Meow
 					return std::nullopt;
 				return CAimSolution{normalize(Delta), Delta};
 			});
+		}
+	};
+
+	// One physical press owns at most one tee. Weapon targeting can change
+	// independently while the hook is flying or attached.
+	class CStickyHook
+	{
+		int m_Owner = -1;
+		int m_Target = -1;
+		bool m_Cancelled = false;
+
+	public:
+		enum class EAction
+		{
+			MANUAL,
+			ACQUIRE,
+			TRACK,
+			RELEASE,
+			RETRY
+		};
+
+		int Target() const { return m_Target; }
+		void Lock(int Id) { m_Target = Id; }
+
+		EAction Update(int Owner, bool Held, int State, int Attached, bool TargetValid)
+		{
+			if(!Held || m_Owner != Owner)
+			{
+				*this = {};
+				if(!Held)
+					return EAction::MANUAL;
+				m_Owner = Owner;
+				return State == HOOK_IDLE ? EAction::ACQUIRE : EAction::MANUAL;
+			}
+			// A wall or another tee caught the hook. Keep the actual attachment
+			// intact and leave the rest of this press under manual control.
+			if(State == HOOK_GRABBED && Attached != m_Target)
+				m_Target = -1;
+			if(m_Cancelled)
+				return EAction::RELEASE;
+			if(m_Target < 0)
+				return EAction::MANUAL;
+			if(!TargetValid)
+			{
+				m_Target = -1;
+				m_Cancelled = true;
+				return EAction::RELEASE;
+			}
+			if(State == HOOK_GRABBED || State == HOOK_FLYING)
+				return EAction::TRACK;
+			// Wait for an observed idle state before launching another hook.
+			return State == HOOK_IDLE ? EAction::RETRY : EAction::RELEASE;
 		}
 	};
 

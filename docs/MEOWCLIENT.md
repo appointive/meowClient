@@ -112,14 +112,24 @@ Use **Map size** to resize the panel and **View width** to adjust the number of 
 Only enable automation on servers that permit it. To try the features locally, select **Start local server** at home, then **Join local server**. Use **C** at home, **Settings → MeowClient → Assists** in a game or `meow_settings 2` in the console.
 
 - **Aimbot** assists while you hold fire. You decide when to shoot. It estimates where a visible tee will move and compensates for projectile speed and drop. The hammer requires contact range. Laser and DDNet shotgun use a direct beam up to the server’s laser reach.
-- **Hook aim** predicts where a tee will be when the hook reaches it. When you press hook and fire together, the hook takes priority at launch. Once it is flying, the weapon can aim independently.
+- **Hook aim** has three modes. **Off** keeps manual control. **Single** predicts one hook per press. **Sticky** keeps trying to hook the same tee while you hold the button.
 - **Auto jump** repeats jumps on landing while you hold jump. Release and tap again to use an air jump.
 
-Move the cursor over the preview to try the angle and range controls. The tee closest to your aim direction takes priority. A two-degree margin keeps the lock steady when targets cross. Both the tee and the corrected direction must be inside your aim angle. Release the button or move away to clear the lock. The marker shows the selected tee while your cursor stays under your control. With ESP and a weapon or hook guide on, a white diamond shows the predicted point of contact when it lies outside the target frame.
+Move the cursor over the preview to try the angle and range controls. The tee closest to your aim direction takes priority. A two-degree margin keeps the lock steady when targets cross. For a first shot, both the tee and the corrected direction must be inside your aim angle. Release the button to clear the lock. The marker shows the selected tee while your cursor stays under your control. With ESP and a weapon or hook guide on, a white diamond shows the predicted point of contact when it lies outside the target frame.
 
 Prediction assumes the last movement direction continues. Sudden turns, jumps, other players, teleports and network delays can still cause misses. The client checks direct paths and does not plan ricochets.
 
 All three assists start off and switch off on disconnect. The angle, range and marker preferences are saved. Select **Turn off all assists** or enter `meow_assists_off` in the console to disable them together.
+
+### Sticky hook
+
+Select **Assists → Hook aim → Sticky** or enter `meow_hook_aim 2` in the console. Point near a visible tee in range and hold hook. The initial angle picks your target. You can then move the cursor freely. Release hook to stop, or release and press again to pick a different tee. Enable **ESP → Distances** and **Target marker** to see **STICKY** on the selected tee. **WAITING** means the next launch is on hold.
+
+- The client holds the current attachment until the game releases it. It then resets the hook and aims for the same player again, even if they have moved outside the original aim cone. Each launch still needs a clear path, a visible tee and sufficient reach.
+- If someone crosses the path, the client tries a small adjustment within the target’s hit radius. It waits if the path stays blocked. If the target disappears or changes to an incompatible team, release and press again.
+- A manual launch with no selected tee stays manual. Catching a wall or a different tee ends automatic retries without dropping that attachment. You can still aim a weapon separately while the hook is attached.
+
+Server settings determine hook length, speed and duration. There is a gap between attachments while the hook travels. Use `meow_hook_aim 1` for Single or `meow_hook_aim 0` to switch it off.
 
 ### Gap assist
 
